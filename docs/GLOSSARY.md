@@ -25,3 +25,5 @@ The shared glossary, [../spec/GLOSSARY.md](../spec/GLOSSARY.md), names every ide
 | When chosen | A list's choice: Focus the window, or Swap with the window (`choose`, spec v19). | Action, mode |
 | Built in | The menu under a binding's Action list with the built-in actions, and the word after one in the binding's detail ("Swap Window: Left, built in"). | Built-in actions menu, presets |
 | Apps (Settings) | The Settings group that leaves an app's windows out of Focus Window, Swap Window or Arrange Windows (`windows.apps`). A checked box means the app takes part. | Excluded apps, Left out |
+| Tidy Windows | The `window.tidy` action (spec v24), as in the shared glossary. Never "snap": Snap is Windows' own way of putting windows in halves and layouts. | Snap windows, Snap layout |
+| Smallest cell | Settings' words for `windows.minCell` (spec v24): the smallest cell Arrange Windows makes, in steps across and down. It sets the most columns and rows. | Maximum columns, Maximum rows, Minimum cell |

@@ -44,13 +44,21 @@ public sealed record UISettings
 
 public sealed record WindowSettings
 {
+    /// The range of `maxColumns` and `maxRows`, retired in spec v24 but still checked.
     public const int MinLimit = 1, MaxLimit = 8;
+
+    /// The smallest cell Arrange Windows makes, in steps, when the file has none (spec v24).
+    public static readonly StepCount StandardMinCell = new(6, 6);
 
     /// Effective pixels Place Window, Fill and Arrange Windows leave around windows and between them.
     public double Gap { get; init; } = 8;
-    /// The most columns and rows Arrange Windows picks by itself (spec v8).
-    public int MaxColumns { get; init; } = 2;
-    public int MaxRows { get; init; } = 2;
+    /// The smallest cell Arrange Windows makes, in steps (spec v24). It sets the most columns and rows.
+    public StepCount MinCell { get; init; } = StandardMinCell;
+    /// Settings for each display, keyed by its size in effective pixels, such as "3840x1080", in file order (spec v24).
+    public IReadOnlyList<KeyValuePair<string, DisplaySettings>> Displays { get; init; } = [];
+    /// Spec v8 to v23. From spec v24 they load with the `retired-setting` warning, do nothing, and are never written.
+    public int? MaxColumns { get; init; }
+    public int? MaxRows { get; init; }
     /// Focus Window's and Swap Window's distances, in effective pixels (spec v12).
     public double MinVisible { get; init; } = 20;
     public double RowTolerance { get; init; } = 20;
@@ -61,15 +69,36 @@ public sealed record WindowSettings
     /// The app ids an action leaves out: those whose `rule` is false.
     public IReadOnlyList<string> LeftOut(Func<AppRules, bool> rule) => [.. Apps.Where(a => !rule(a.Value)).Select(a => a.Key)];
 
-    public bool Equals(WindowSettings? other) => other is not null
-        && (Gap, MaxColumns, MaxRows, MinVisible, RowTolerance, TieTolerance) == (other.Gap, other.MaxColumns, other.MaxRows, other.MinVisible, other.RowTolerance, other.TieTolerance)
-        && Apps.SequenceEqual(other.Apps);
+    /// The entry in `displays` for a display of this size, as `DisplayKey` writes it.
+    public DisplaySettings? Display(string key) => Displays.FirstOrDefault(d => d.Key == key).Value;
 
-    public override int GetHashCode() => HashCode.Combine(Gap, MaxColumns, MaxRows, MinVisible, RowTolerance, TieTolerance, Apps.Count);
+    public bool Equals(WindowSettings? other) => other is not null
+        && (Gap, MinCell, MaxColumns, MaxRows, MinVisible, RowTolerance, TieTolerance) == (other.Gap, other.MinCell, other.MaxColumns, other.MaxRows, other.MinVisible, other.RowTolerance, other.TieTolerance)
+        && Displays.SequenceEqual(other.Displays) && Apps.SequenceEqual(other.Apps);
+
+    public override int GetHashCode() => HashCode.Combine(Gap, MinCell, MinVisible, RowTolerance, TieTolerance, Displays.Count, Apps.Count);
 }
 
+/// A count of steps across and down (spec v24): how many equal parts cut a display's
+/// usable area, or the smallest cell Arrange Windows makes. Values stay as written, so
+/// the validator can name one out of range.
+public readonly record struct StepCount(int Across, int Down)
+{
+    public const int Min = 1, Max = 96;
+
+    /// Both counts in range, for a value the validator hasn't checked.
+    public StepCount Clamped => new(Math.Clamp(Across, Min, Max), Math.Clamp(Down, Min, Max));
+
+    public override string ToString() => $"{Across} × {Down}";
+}
+
+/// One display's settings in `windows.displays` (spec v24); null uses the guess, or the shared `minCell`.
+public sealed record DisplaySettings(StepCount? Steps = null, StepCount? MinCell = null);
+
 /// Which window actions take an app's windows (spec v15). False leaves them out.
-public sealed record AppRules(bool Focus = true, bool Swap = true, bool Arrange = true);
+/// `MinWidth` and `MinHeight` are the smallest size, in effective pixels, that Arrange
+/// Windows and Tidy Windows give its windows (spec v24); 0 sets none.
+public sealed record AppRules(bool Focus = true, bool Swap = true, bool Arrange = true, double MinWidth = 0, double MinHeight = 0);
 
 /// What a list holds (spec v18, Lists). Values stay as written, so the validator can
 /// name a wrong one. `Minimized` and `Spaces` are null when the file leaves them out,

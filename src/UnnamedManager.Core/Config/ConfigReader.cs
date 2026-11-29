@@ -75,13 +75,15 @@ public sealed class ConfigReader(ActionRegistry registry)
         var o = new ObjectReader(e, "windows", null);
         o.OtherPlatform("quitOnClose", "Quit on close is for the Mac only, since Windows apps quit when their last window closes");
         o.OtherPlatform("quitOnCloseDelayMs", "Quit on close is for the Mac only, since Windows apps quit when their last window closes");
-        o.Allow("gap", "maxColumns", "maxRows", "minVisible", "rowTolerance", "tieTolerance", "apps");
+        o.Allow("gap", "minCell", "displays", "maxColumns", "maxRows", "minVisible", "rowTolerance", "tieTolerance", "apps");
         var d = new WindowSettings();
         return new WindowSettings
         {
             Gap = o.Number("gap") ?? d.Gap,
-            MaxColumns = o.Int("maxColumns") ?? d.MaxColumns,
-            MaxRows = o.Int("maxRows") ?? d.MaxRows,
+            MinCell = o.Object("minCell") is { } cell ? ReadSteps(cell, "windows.minCell") : d.MinCell,
+            Displays = o.Object("displays") is { } displays ? [.. displays.EnumerateObject().Select(ReadDisplay)] : [],
+            MaxColumns = o.Int("maxColumns"),
+            MaxRows = o.Int("maxRows"),
             MinVisible = o.Number("minVisible") ?? d.MinVisible,
             RowTolerance = o.Number("rowTolerance") ?? d.RowTolerance,
             TieTolerance = o.Number("tieTolerance") ?? d.TieTolerance,
@@ -94,8 +96,28 @@ public sealed class ConfigReader(ActionRegistry registry)
     {
         var o = new ObjectReader(app.Value, $"“{app.Name}” in windows.apps", null);
         o.OtherPlatform("quit", "The quit rule is for Quit on close, which is for the Mac only");
-        o.Allow("focus", "swap", "arrange");
-        return KeyValuePair.Create(app.Name, new AppRules(o.Bool("focus") ?? true, o.Bool("swap") ?? true, o.Bool("arrange") ?? true));
+        o.Allow("focus", "swap", "arrange", "minWidth", "minHeight");
+        return KeyValuePair.Create(app.Name, new AppRules(o.Bool("focus") ?? true, o.Bool("swap") ?? true, o.Bool("arrange") ?? true,
+            o.Number("minWidth") ?? 0, o.Number("minHeight") ?? 0));
+    }
+
+    /// One display's settings in `windows.displays` (spec v24). The validator checks the key.
+    private static KeyValuePair<string, DisplaySettings> ReadDisplay(JsonProperty display)
+    {
+        var place = $"“{display.Name}” in windows.displays";
+        var o = new ObjectReader(display.Value, place, null);
+        o.Allow("steps", "minCell");
+        return KeyValuePair.Create(display.Name, new DisplaySettings(
+            o.Object("steps") is { } steps ? ReadSteps(steps, $"the steps of {place}") : null,
+            o.Object("minCell") is { } cell ? ReadSteps(cell, $"the minCell of {place}") : null));
+    }
+
+    /// `across` and `down`, both required (spec v24). The validator checks the range.
+    private static StepCount ReadSteps(JsonElement e, string place)
+    {
+        var o = new ObjectReader(e, place, null);
+        o.Allow("across", "down");
+        return new StepCount(o.Int("across") ?? throw o.Missing("across"), o.Int("down") ?? throw o.Missing("down"));
     }
 
     private static Entry ReadEntry(JsonElement e, int index)

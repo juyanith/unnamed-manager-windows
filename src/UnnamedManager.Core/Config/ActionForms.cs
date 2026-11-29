@@ -109,7 +109,7 @@ public static class ActionForms
             new("env", "Environment", FieldKind.Pairs, "NAME=value, one per line."),
         ],
         "send" => [new("keys", "Shortcut", FieldKind.Text, "Chords to send, such as Ctrl+Shift+T, or several with spaces.")],
-        "noop" or "help" or "window.minimize" => [],
+        "noop" or "help" or "window.minimize" or "window.tidy" or "window.undo" => [],
         "window.fill" or "window.maximize" => [new("toggle", "Press again to restore", FieldKind.Toggle,
             "Fills the screen without the taskbar, less the gap from Settings. Not full screen.", Default: "true")],
         "space.switch" =>
@@ -132,7 +132,7 @@ public static class ActionForms
         "window.arrange" =>
         [
             new("count", "Windows", FieldKind.Choice, "The window you're in and the ones you used before it, on its display.", ArrangeCounts, "2"),
-            new("groups", "Groups", FieldKind.Choice, "Columns or rows. Automatic uses as many as there are windows, up to the maximums in Settings.", ArrangeGroups, ""),
+            new("groups", "Groups", FieldKind.Choice, "Columns or rows. Automatic uses as many as there are windows, up to what the smallest cell in Settings allows on the screen.", ArrangeGroups, ""),
             new("layout", "Layout", FieldKind.Choice, "Automatic is columns on a wide screen and rows on a tall one. The window you're in keeps its column or row and takes the spare room there.", ArrangeLayouts, "auto"),
         ],
         "window.place" =>

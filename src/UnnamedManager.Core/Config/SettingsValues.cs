@@ -26,9 +26,9 @@ public static class SettingsValues
 
     public const double MaxDistance = 200;
 
-    /// Maximum columns or rows: a whole number from 1 to 8 (spec v8).
-    public static int Limit(double value) =>
-        double.IsNaN(value) ? 2 : (int)Math.Clamp(Math.Round(value), WindowSettings.MinLimit, WindowSettings.MaxLimit);
+    /// Steps across or down, for the smallest cell (spec v24): a whole number from 1 to 96.
+    public static int Steps(double value) =>
+        double.IsNaN(value) ? 6 : (int)Math.Clamp(Math.Round(value), StepCount.Min, StepCount.Max);
 
     /// One of Focus Window's distances (spec v12): whole pixels from 0 to 200.
     public static double Distance(double value) => double.IsNaN(value) ? 0 : Math.Clamp(Math.Round(value), 0, MaxDistance);

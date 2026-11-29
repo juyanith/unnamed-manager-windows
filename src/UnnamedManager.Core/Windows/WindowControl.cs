@@ -73,7 +73,7 @@ public sealed class WindowControl
         WindowRef? focused = front?.Window is { } w && System.Facts(w) is not null ? w : null;
         // In case the focus change wasn't reported, as for a window in front before the app started.
         if (focused is { } f) _history.Record(f);
-        // Focus Window and Arrange Windows also work with no window in front. Focus only
+        // Focus Window, Arrange Windows, Tidy Windows and Undo Layout also work with no window in front. Focus only
         // brings another window forward, which Windows allows from an elevated one.
         switch (command)
         {
@@ -82,6 +82,12 @@ public sealed class WindowControl
             case WindowCommand.Arrange arrange:
                 if (front is { Elevated: true }) return Elevation.Message(front.AppName);
                 return Arrange(arrange.Action, focused);
+            case WindowCommand.Tidy:
+                if (front is { Elevated: true }) return Elevation.Message(front.AppName);
+                return Tidy(focused);
+            case WindowCommand.UndoLayout:
+                if (front is { Elevated: true }) return Elevation.Message(front.AppName);
+                return UndoLayout(focused);
             case WindowCommand.SwitchDesktop { Target: var target }:
                 return SwitchDesktop(target, focused);
             case WindowCommand.Choose { Swaps: false, Window: var chosen }:
@@ -448,39 +454,107 @@ public sealed class WindowControl
             System.SetFrame(window, WindowGeometry.Anchored((actual.Width, actual.Height), target, WindowGeometry.Inset(screen.Work, screen, Gap), screen));
     }
 
-    /// Arrange Windows (spec v8, v9): the windows on the focused window's display, the
-    /// focused one first and then front to back, each in the cell `ArrangeGrid` gives it.
-    /// With no focused window, the one in front counts as focused. Apps with `"arrange":
-    /// false` are never counted or moved (spec v15); when the focused window is one of
-    /// theirs, its display is still the one arranged, and the window in front there
-    /// counts as focused. A dialog is left out the same way (spec v21).
-    private WindowFailure? Arrange(ArrangeAction action, WindowRef? focused)
+    /// The windows Arrange Windows and Tidy Windows work on: those on the focused window's
+    /// display, front to back. With no focused window, the one in front counts as focused.
+    /// Apps with `"arrange": false` are never counted or moved (spec v15); when the focused
+    /// window is one of theirs, its display is still the one used, and the window in front
+    /// there counts as focused. A dialog is left out the same way (spec v21).
+    private (Screen Screen, List<WindowInfo> Windows)? LayoutCandidates(WindowRef? focused)
     {
-        var settings = _settings();
-        var excluded = settings.LeftOut(r => r.Arrange);
+        var excluded = _settings().LeftOut(r => r.Arrange);
         var screens = System.Screens();
         var candidates = System.Focusable().Where(w => CanTrade(w) && !IsLeftOut(w.Window, excluded)).ToList();
         if (((focused is { } f ? System.Facts(f)?.Frame : null) ?? candidates.FirstOrDefault()?.Frame) is not { } anchor
             || WindowGeometry.ScreenFor(anchor, screens) is not { } screen)
-            return "No window to arrange.";
+            return null;
         var windows = candidates.Where(w => WindowGeometry.ScreenFor(w.Frame, screens) == screen).ToList();
+        return windows.Count == 0 ? null : (screen, windows);
+    }
+
+    /// Arrange Windows (spec v8, v9): the focused window first, then front to back, each in
+    /// the cell `ArrangeGrid` gives it, on the display's steps (spec v24).
+    private WindowFailure? Arrange(ArrangeAction action, WindowRef? focused)
+    {
+        if (LayoutCandidates(focused) is not var (screen, windows)) return "No window to arrange.";
         if (windows.FindIndex(w => w.Window == focused) is var at and > 0)
         {
             var first = windows[at];
             windows.RemoveAt(at);
             windows.Insert(0, first);
         }
-        if (windows.Count == 0) return "No window to arrange.";
-        var plan = ArrangeGrid.Plan(action, settings.MaxColumns, settings.MaxRows, screen.Work, [.. windows.Select(w => w.Frame)],
-            screen.Pixels(WindowGeometry.TolerancePoints));
-        foreach (var (index, cell) in plan)
-        {
-            var frame = cell.Rect(screen.Work);
-            // A window that's in its cell already stays untouched, so the action can be repeated.
-            if (!WindowGeometry.Matches(windows[index].Frame, WindowGeometry.WithGap(frame, screen, Gap), screen))
-                Place(windows[index].Window, frame, screen);
-        }
+        var settings = _settings();
+        var plan = ArrangeGrid.Plan(action, DisplaySteps.Steps(settings, screen), DisplaySteps.MinCell(settings, screen), screen.Work,
+            [.. windows.Select(w => w.Frame)], screen.Pixels(WindowGeometry.TolerancePoints),
+            [.. windows.Select(w => DisplaySteps.Minimum(settings, System.App(w.Window), screen))]);
+        Apply([.. plan.Select(p => (windows[p.Window], p.Cell.Rect(screen.Work)))], screen);
         return null;
+    }
+
+    /// Tidy Windows (spec v24): every candidate on the display, front to back, snapped into
+    /// the columns and rows `TidyLayout` finds. Floating windows stay. Focus doesn't change.
+    private WindowFailure? Tidy(WindowRef? focused)
+    {
+        if (LayoutCandidates(focused) is not var (screen, windows)) return "No window to tidy.";
+        var settings = _settings();
+        var plan = TidyLayout.Tidy(screen.Work, DisplaySteps.Steps(settings, screen), [.. windows.Select(w => w.Frame)],
+            [.. windows.Select(w => DisplaySteps.Minimum(settings, System.App(w.Window), screen))], DisplaySteps.MinCell(settings, screen));
+        var floating = plan.Floating.ToHashSet();
+        Apply([.. Enumerable.Range(0, windows.Count).Where(i => !floating.Contains(i)).Select(i => (windows[i], plan.Frames[i]))], screen);
+        return null;
+    }
+
+    /// Puts each window in its frame, with the gap, and keeps what moved for Undo Layout.
+    /// A window already there stays untouched, so the action can be repeated, and a
+    /// layout that moved nothing keeps the undo there was.
+    private void Apply(IReadOnlyList<(WindowInfo Window, PixelRect Frame)> moves, Screen screen)
+    {
+        var moved = new List<LayoutUndo.Item>();
+        foreach (var (window, frame) in moves)
+        {
+            if (WindowGeometry.Matches(window.Frame, WindowGeometry.WithGap(frame, screen, Gap), screen)) continue;
+            Place(window.Window, frame, screen);
+            moved.Add(new LayoutUndo.Item(window.Window, System.Facts(window.Window)?.Frame ?? frame, window.Frame));
+        }
+        if (moved.Count > 0) _undo[screen.Bounds] = new LayoutUndo(moved);
+    }
+
+    /// Undo Layout (spec v24): puts back the frames the windows had before the last layout
+    /// on the focused window's display, and the layout's frames when pressed again. A window
+    /// closed, moved or resized since, or not on this desktop, is left alone.
+    private WindowFailure? UndoLayout(WindowRef? focused)
+    {
+        var screens = System.Screens();
+        var anchor = (focused is { } f ? System.Facts(f)?.Frame : null) ?? System.Focusable().FirstOrDefault()?.Frame;
+        var screen = (anchor is { } a ? WindowGeometry.ScreenFor(a, screens) : null) ?? screens.FirstOrDefault();
+        if (screen is null || !_undo.TryGetValue(screen.Bounds, out var undo)) return Alert(NothingToUndo);
+        var here = System.Focusable().Select(w => w.Window).ToHashSet();
+        var items = new List<LayoutUndo.Item>();
+        foreach (var item in undo.Items)
+        {
+            if (!here.Contains(item.Window) || System.Facts(item.Window)?.Frame is not { } now || !WindowGeometry.Matches(now, item.Expected, screen))
+                continue;
+            System.SetFrame(item.Window, item.Other);
+            items.Add(new LayoutUndo.Item(item.Window, System.Facts(item.Window)?.Frame ?? item.Other, item.Expected));
+        }
+        if (items.Count == 0)
+        {
+            _undo.Remove(screen.Bounds);
+            return Alert(NothingToUndo);
+        }
+        _undo[screen.Bounds] = new LayoutUndo(items);
+        return null;
+    }
+
+    private const string NothingToUndo = "Nothing to undo.";
+
+    /// What Undo Layout puts back on each display, by its bounds (spec v24). In memory only.
+    private readonly Dictionary<PixelRect, LayoutUndo> _undo = [];
+
+    /// For each window the last layout moved: the frame it should have now, and the one it
+    /// goes to. Each press swaps the two.
+    private sealed record LayoutUndo(IReadOnlyList<LayoutUndo.Item> Items)
+    {
+        public sealed record Item(WindowRef Window, PixelRect Expected, PixelRect Other);
     }
 }
 

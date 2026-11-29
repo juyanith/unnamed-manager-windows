@@ -145,6 +145,18 @@ public abstract record WindowCommand
         public override string Verb => "arrange";
     }
 
+    /// Tidy Windows (spec v24).
+    public sealed record Tidy : WindowCommand
+    {
+        public override string Verb => "tidy";
+    }
+
+    /// Undo Layout (spec v24).
+    public sealed record UndoLayout : WindowCommand
+    {
+        public override string Verb => "undo";
+    }
+
     /// Switch Desktop (spec v17, v22): left, right, or a desktop by number.
     public sealed record SwitchDesktop(Config.SpaceTarget Target) : WindowCommand
     {

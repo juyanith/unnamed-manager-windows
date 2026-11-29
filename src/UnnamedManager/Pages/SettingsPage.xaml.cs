@@ -51,8 +51,8 @@ public sealed partial class SettingsPage : Page
         FlashToggle.IsOn = c.UI.ErrorFlash;
         BellToggle.IsOn = c.UI.ErrorBell;
         GapBox.Value = c.Windows.Gap;
-        ColumnsBox.Value = c.Windows.MaxColumns;
-        RowsBox.Value = c.Windows.MaxRows;
+        CellAcrossBox.Value = c.Windows.MinCell.Across;
+        CellDownBox.Value = c.Windows.MinCell.Down;
         MinVisibleBox.Value = c.Windows.MinVisible;
         RowToleranceBox.Value = c.Windows.RowTolerance;
         TieToleranceBox.Value = c.Windows.TieTolerance;
@@ -66,7 +66,7 @@ public sealed partial class SettingsPage : Page
         Problem.Title = App.Config.State.HasErrors ? "The config file has errors" : "This change isn't saved yet";
         Problem.Message = string.Join(" ", errors.Select(e => e.Message));
         ShowStartup();
-        foreach (var control in new Control[] { ThemeBox, PositionBox, ShowHudToggle, DelayBox, TimeoutBox, FlashToggle, BellToggle, GapBox, ColumnsBox, RowsBox,
+        foreach (var control in new Control[] { ThemeBox, PositionBox, ShowHudToggle, DelayBox, TimeoutBox, FlashToggle, BellToggle, GapBox, CellAcrossBox, CellDownBox,
             MinVisibleBox, RowToleranceBox, TieToleranceBox, ChooseAppButton, BrowseAppButton, CancelKeyButton, BackToggle })
             control.IsEnabled = App.CanEdit;
         _showing = false;
@@ -112,11 +112,11 @@ public sealed partial class SettingsPage : Page
         Change("Change gap", c => c.WithGap(args.NewValue));
     }
 
-    private void OnColumns(NumberBox sender, NumberBoxValueChangedEventArgs args) =>
-        Change("Change maximum columns", c => c.WithWindows(w => w with { MaxColumns = SettingsValues.Limit(args.NewValue) }));
+    private void OnCellAcross(NumberBox sender, NumberBoxValueChangedEventArgs args) =>
+        Change("Change smallest cell across", c => c.WithWindows(w => w with { MinCell = w.MinCell with { Across = SettingsValues.Steps(args.NewValue) } }));
 
-    private void OnRows(NumberBox sender, NumberBoxValueChangedEventArgs args) =>
-        Change("Change maximum rows", c => c.WithWindows(w => w with { MaxRows = SettingsValues.Limit(args.NewValue) }));
+    private void OnCellDown(NumberBox sender, NumberBoxValueChangedEventArgs args) =>
+        Change("Change smallest cell down", c => c.WithWindows(w => w with { MinCell = w.MinCell with { Down = SettingsValues.Steps(args.NewValue) } }));
 
     private void OnMinVisible(NumberBox sender, NumberBoxValueChangedEventArgs args) =>
         Change("Change smallest visible part", c => c.WithWindows(w => w with { MinVisible = SettingsValues.Distance(args.NewValue) }));
