@@ -150,6 +150,68 @@ public static partial class SelfTest
         App.Guide.Hide();
     }
 
+    /// S-114, S-115, S-116 (spec v24): Tidy Windows, Undo Layout and Arrange Windows on
+    /// steps, through ActionRunner on fake windows, as a binding runs them; and the Guide's
+    /// note under Undo Layout.
+    private static async Task CheckLayoutAsync()
+    {
+        var saved = ActionRunner.Windows;
+        var fake = new FakeWindowSystem();
+        var settings = new WindowSettings { Apps = [new("Calculator.exe", new AppRules(Arrange: false))] };
+        ActionRunner.Windows = new WindowControl(fake, () => settings);
+        static Task<string?> Run(ConfigAction action) => ActionRunner.PerformAsync(ActionRegistry.Standard.Family(action.Type)!.Plan(action, PlanContext.Current)!);
+        try
+        {
+            fake.Add(1, new(30, 40, 1000, 900));
+            fake.Add(2, new(900, 20, 990, 1000));
+            fake.Add(3, new(500, 100, 400, 400)).App = "Calculator";
+            fake.Click(2);
+            var tidied = await Run(new TidyAction());
+            var halves = (fake.Windows[1].Frame, fake.Windows[2].Frame);
+            Check("Tidy Windows makes two rough halves meet at the step nearest the middle, 8 apart, and leaves out an app that isn't arranged",
+                tidied is null && halves == (new PixelRect(8, 8, 948, 1016), new PixelRect(964, 8, 948, 1016))
+                && fake.Windows[3].Frame == new PixelRect(500, 100, 400, 400) && fake.Front == 2, $"{tidied} {halves}");
+            await Run(new TidyAction());
+            Check("tidying again moves nothing", (fake.Windows[1].Frame, fake.Windows[2].Frame) == halves);
+
+            var undone = await Run(new UndoLayoutAction());
+            var back = (fake.Windows[1].Frame, fake.Windows[2].Frame);
+            await Run(new UndoLayoutAction());
+            Check("Undo Layout puts the windows back where they were, and pressed again tidies them",
+                undone is null && back == (new PixelRect(30, 40, 1000, 900), new PixelRect(900, 20, 990, 1000))
+                && (fake.Windows[1].Frame, fake.Windows[2].Frame) == halves, $"{undone} {back}");
+
+            // S-116: with the smallest cell 4 steps across, a 16:9 screen has room for three columns.
+            fake.Windows[1].Frame = new(0, 0, 600, 1000);
+            fake.Windows[2].Frame = new(700, 0, 600, 1000);
+            fake.Add(4, new(1300, 0, 600, 1000));
+            settings = settings with { Gap = 0, MinCell = new(4, 6) };
+            await Run(new ArrangeAction(3));
+            var columns = new[] { 1, 2, 4 }.Select(i => fake.Windows[i].Frame.Width).ToList();
+            Check("with the smallest cell 4 steps across, three windows are three columns", columns.All(w => w == 640), string.Join(",", columns));
+
+            fake.Windows.Clear();
+            fake.ZOrder.Clear();
+            fake.Front = null;
+            Check("Tidy Windows with no window says so", await Run(new TidyAction()) == "No window to tidy.");
+        }
+        finally
+        {
+            ActionRunner.Windows = saved;
+        }
+
+        var config = ConfigLoader.Load("""
+            { "version": 1, "entries": [ { "keys": "Ctrl+Alt+W", "title": "Windows" }, { "keys": "Ctrl+Alt+W U", "title": "Undo layout", "action": "window-undo" },
+              { "keys": "Ctrl+Alt+W T", "title": "Tidy", "action": "window-tidy" } ] }
+            """).Loaded!;
+        App.Guide.Show(config.Leaders[0], ["Windows"], config);
+        await Task.Delay(150);
+        var notes = App.Guide.View.Rows.Select(r => $"{r.Title}:{r.Note}").ToList();
+        Check("the Guide says press again to redo under Undo Layout, and under no other binding",
+            notes.SequenceEqual(["Undo layout:press again to redo", "Tidy:"]), string.Join(" / ", notes));
+        App.Guide.Hide();
+    }
+
     /// S-100, S-101: an empty list's row, and More's.
     private static async Task CheckListRowsAsync()
     {

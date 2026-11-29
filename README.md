@@ -21,7 +21,8 @@ If you finish the sequence quickly, nothing appears on screen. If you pause, the
   - **Send Shortcut** sends key chords to the app in front.
   - **Focus Window** goes to the window in a direction, the next or previous one, one by its place in reading order, or the window you used before.
   - **Swap Window** trades places with another window, chosen the same ways.
-  - **Arrange Windows** tiles the windows you used last on a display, or all of them, in a grid. Swap and Arrange never move a dialog.
+  - **Arrange Windows** tiles the windows you used last on a display, or all of them, in a grid. A wide display gets more columns than a laptop: cells land on steps, 12 across a 16:9 screen and 36 across a 32:9 one, and Settings sets the smallest cell.
+  - **Tidy Windows** snaps windows you placed roughly into the columns and rows you meant, with neighbors meeting at the steps; a small window in front stays where it is. **Undo Layout** puts back what the last tidy or arrange moved, and pressed again redoes it. Swap, Arrange and Tidy never move a dialog.
   - **Fill** uses the whole screen less the gap, and again restores. **Minimize**, **Place**, **Move** and **Resize Window** do the rest: halves, thirds, quarters, named spots, steps or exact sizes.
   - **Switch Desktop** goes to the virtual desktop on the left or right, or to one by number, **Send to Desktop** puts the window on another one while you stay, and **Follow to Desktop** takes you there with it.
   - **Context Aware** picks a different action depending on which app is in front, with a fallback for every other app.

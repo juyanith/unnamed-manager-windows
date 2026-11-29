@@ -1588,7 +1588,69 @@ Acceptance:
 Status: done
 Verified: unit tests (SpaceTests, the v23 fixtures), local CI and GitHub CI on Arm64 and x64 with the WinUI and WPF self-tests, which share Core's Follow to Desktop. space-follow-2 on real desktops, tried by hand on 0.6.1, reported working on 2026-11-24.
 
+## M17 Spec v24
+
+Spec v24 adds Tidy Windows, which snaps the windows you placed roughly into the columns and rows their places suggest, and Undo Layout. Both work on steps, which cut each display into equal parts; `windows.minCell` takes the place of the two maximums, `windows.displays` sets steps for one display, and an app can have a smallest size. S-116 changes the config and the pin, so it goes first.
+
+### S-116 Arrange Windows on steps, with a smallest cell and settings for each display
+As the user, Arrange Windows' cells land on the same steps as Tidy Windows, so tidying right after arranging moves nothing, and a wide display gets more columns than a laptop without my changing a setting.
+Screens: settings
+Depends: S-065, spec v24
+Apps: WinUI, WPF
+Mac: S-101 (0.7.0)
+Acceptance:
+- [unit] `spec/` is pinned to `spec-v24` and its fixtures pass.
+- [unit] Steps are guessed from the display's whole frame in effective pixels (12 on the short side, 12 on the long side for each whole time the short side fits into it), or come from `windows.displays["WxH"].steps`; `minCell` (default 6 by 6), or the display's own, sets the most columns and rows; a cell larger than the steps counts as all of them.
+- [unit] Cells share the steps, the leftover ones going one each from the left or the top; with fewer steps than cells they split equally; `"count": "all"` can arrange more than 8.
+- [unit] An app's `minWidth` and `minHeight` give its window a cell at least that big, rounded up to steps, taking room from the other groups, which keep `minCell`; when they can't, there are fewer groups; wider than the display, the whole width.
+- [unit] `minCell`, `displays`, `minWidth` and `minHeight` read and write, defaults left out; a bad display key is `bad-display-key`, a count outside 1 to 96 is `bad-window-limit`, a negative size is `negative-window-distance`; `maxColumns` and `maxRows` load with the `retired-setting` warning and are dropped when the file is saved.
+- [self] With the smallest cell 4 steps across, three windows are three columns; Smallest cell across is saved in the file.
+- [snap] Settings has Smallest cell across and Smallest cell down, in steps, in place of the maximums.
+- [manual] On a real display, a key bound to window-arrange-all arranges up to four windows on 16:9 and more on a wider one, in both apps.
+UX:
+- Words: "Smallest cell across", "Smallest cell down", "steps". The description says what a step is: 12 on a 16:9 display.
+- `windows.displays` and each app's smallest size are in the config file only for now (Later).
+Status: doing
+Verified: unit tests (`ArrangeTests`, the v24 fixtures, 919 in all), the WinUI self-test (350 checks: Smallest cell saved and kept to 1 to 96, three columns at 4 steps) and the WPF self-test (75), local CI on Arm64 and x64; settings-windows in light and dark, grid checks. Left: the manual line.
+
+### S-114 Tidy the windows I placed roughly into columns and rows
+As the user, I put windows roughly where I want them and press a key, and they snap into the columns and rows I meant, on the display's steps, with neighbors meeting and no empty strips, while a small window in front stays where it is.
+Screens: actions, help
+Depends: S-116
+Apps: WinUI, WPF
+Mac: S-099 (0.7.0)
+Acceptance:
+- [unit] `window.tidy` has no fields; `window-tidy` is a built-in action and `window-tidy-2` isn't.
+- [unit] `TidyLayout` finds the cuts as the spec says: the allowance, lines halfway between edges, the least crossing, front windows floating out of a cut, margins closing once there's a cut, windows under half or over twice their size floating, and a tidy layout not moving. The spec's three examples are tests.
+- [unit] A cut moves away from a window whose app has `minWidth` or `minHeight`, as long as the other side keeps `minCell`.
+- [self] Two rough halves meet at the step nearest the middle, with the gap; an app with `"arrange": false` isn't moved; focus stays; tidying again moves nothing; with no candidate, "No window to tidy."
+- [snap] Help lists Tidy Windows under Built in.
+- [manual] On real windows, a key bound to window-tidy snaps rough columns into place, in both apps.
+UX:
+- Glossary: "Tidy Windows", "Step", "Floating window" (spec v24). Not Snap Windows, which is Windows' own Snap, Clean up or Align windows.
+- The action form has no fields, as Minimize's has none.
+Status: doing
+Verified: unit tests (`TidyTests`, with the spec's examples and the Mac's preview layouts), the shared self-test in both apps (halves meet 8 apart, a left-out app stays, again moves nothing, no window), local CI on Arm64 and x64; help-other in light and dark. Left: the manual line, and a 32:9 display.
+
+### S-115 Undo the last layout, and redo it
+As the user, right after Tidy Windows or Arrange Windows, I press a key to put the windows back where they were, and again to put the layout back.
+Screens: actions, help, guide
+Depends: S-114
+Apps: WinUI, WPF
+Mac: S-100 (0.7.0)
+Acceptance:
+- [unit] `window.undo` has no fields; `window-undo` is a built-in action.
+- [unit] Undo Layout puts back what Tidy Windows or Arrange Windows moved; pressed again, it puts the layout back; a window moved since stays where it is and the others still go back; a closed window is skipped; with nothing to put back it fails with "Nothing to undo." and the alert sound. One for each display; a tidy or arrange that moves nothing keeps the undo there was.
+- [self] Undo Layout after Tidy Windows puts the windows back, and again tidies them.
+- [self] Help says "Press again to redo" under Undo Layout, and the Guide says it under a binding to Undo Layout.
+- [manual] On real windows, a key bound to window-undo right after window-tidy puts them back, and again tidies them, in both apps.
+UX:
+- Glossary: "Undo Layout". One level for each display, kept in memory only.
+Status: doing
+Verified: unit tests (`TidyTests`: undo, redo, moved and closed windows, nothing to undo, a layout that moves nothing), the shared self-test in both apps (undo and redo, the Guide's note), Help's row (WinUI self-test); help-other in light and dark. Left: the manual line.
+
 ## Later
+- Settings for each display (`windows.displays`: steps and smallest cell) and each app's smallest size in Settings, as the Mac's Settings › Windows has them (Mac S-101). Until then they're in the config file only.
 - An editor, Settings and Welcome for the WPF app. Until then you edit the config file there, and S-079 and the editor stories in M12 are WinUI only.
 - Make the highlighted row's keycap readable in dark mode: in both apps its letter is white on the light accent (seen in `guide-held`).
 - Keep the self-test's timing checks from failing CI and releases on a slow runner: the key recorder's check waits a fixed 200 ms for each key (it failed x64 CI on main at `21ccab1`), as many others do, and a few have hard limits (100 ms to switch apps, 5 ms to open the Guide without its icon, 1 ms in the hook, a second to reload).

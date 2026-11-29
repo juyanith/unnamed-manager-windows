@@ -32,7 +32,8 @@ public class ConfigWriterTests
         Assert.Equal(original.Contexts.Select(c => $"{c.Id}={string.Join(",", c.Apps)}"), again.Contexts.Select(c => $"{c.Id}={string.Join(",", c.Apps)}"));
         Assert.Equal(original.Runtime, again.Runtime);
         Assert.Equal(original.UI, again.UI);
-        Assert.Equal(original.Windows, again.Windows);
+        // maxColumns and maxRows are retired (spec v24): saving drops them.
+        Assert.Equal(original.Windows with { MaxColumns = null, MaxRows = null }, again.Windows);
         Assert.Equal(written, ConfigWriter.Write(again));
     }
 

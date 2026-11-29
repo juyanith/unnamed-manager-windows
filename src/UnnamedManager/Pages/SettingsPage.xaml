@@ -93,13 +93,13 @@
                     <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE7C4;" /></toolkit:SettingsCard.HeaderIcon>
                     <NumberBox Width="{StaticResource SettingsNumberWidth}" x:Name="GapBox" AutomationProperties.Name="Gap between windows, in effective pixels" LargeChange="8" Maximum="64" Minimum="0" SmallChange="2" SpinButtonPlacementMode="Compact" ValidationMode="InvalidInputOverwritten" ValueChanged="OnGap" />
                 </toolkit:SettingsCard>
-                <toolkit:SettingsCard Description="The most columns Arrange Windows uses when its action leaves Groups on Automatic." Header="Maximum columns">
+                <toolkit:SettingsCard Description="Steps cut each screen into equal parts: 12 across and 12 down on a 16:9 screen, 36 across on a 32:9 one. Arrange Windows makes no cell narrower than this, which sets its most columns: 2 on 16:9 at 6 steps." Header="Smallest cell across (steps)">
                     <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xECA5;" /></toolkit:SettingsCard.HeaderIcon>
-                    <NumberBox Width="{StaticResource SettingsNumberWidth}" x:Name="ColumnsBox" AutomationProperties.Name="Maximum columns" LargeChange="2" Maximum="8" Minimum="1" SmallChange="1" SpinButtonPlacementMode="Compact" ValidationMode="InvalidInputOverwritten" ValueChanged="OnColumns" />
+                    <NumberBox Width="{StaticResource SettingsNumberWidth}" x:Name="CellAcrossBox" AutomationProperties.Name="Smallest cell across, in steps" LargeChange="2" Maximum="96" Minimum="1" SmallChange="1" SpinButtonPlacementMode="Compact" ValidationMode="InvalidInputOverwritten" ValueChanged="OnCellAcross" />
                 </toolkit:SettingsCard>
-                <toolkit:SettingsCard Description="The most rows Arrange Windows uses. All on the display arranges up to columns times rows." Header="Maximum rows">
+                <toolkit:SettingsCard Description="Arrange Windows makes no cell shorter than this, which sets its most rows. All on the display arranges up to columns times rows." Header="Smallest cell down (steps)">
                     <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xECA5;" /></toolkit:SettingsCard.HeaderIcon>
-                    <NumberBox Width="{StaticResource SettingsNumberWidth}" x:Name="RowsBox" AutomationProperties.Name="Maximum rows" LargeChange="2" Maximum="8" Minimum="1" SmallChange="1" SpinButtonPlacementMode="Compact" ValidationMode="InvalidInputOverwritten" ValueChanged="OnRows" />
+                    <NumberBox Width="{StaticResource SettingsNumberWidth}" x:Name="CellDownBox" AutomationProperties.Name="Smallest cell down, in steps" LargeChange="2" Maximum="96" Minimum="1" SmallChange="1" SpinButtonPlacementMode="Compact" ValidationMode="InvalidInputOverwritten" ValueChanged="OnCellDown" />
                 </toolkit:SettingsCard>
 
                 <TextBlock Margin="{StaticResource SettingsGroupMargin}" Style="{StaticResource BodyStrongTextBlockStyle}" Text="Focus and swap" />

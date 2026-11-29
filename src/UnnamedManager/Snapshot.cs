@@ -19,7 +19,7 @@ public static class Snapshot
         if (!Requested) return;
         var dir = Environment.GetEnvironmentVariable("APP_SNAPSHOT")!;
         var only = Environment.GetEnvironmentVariable("APP_SNAPSHOT_PAGES")?.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-        var pages = new[] { "bindings", "bindings-key", "bindings-error", "actions", "actions-window", "actions-focus", "actions-swap", "actions-arrange", "actions-move", "actions-contextual", "actions-contextual-fallback", "bindings-builtin", "bindings-list", "bindings-direct", "bindings-repeat", "bindings-contents", "bindings-icon", "contexts", "help", "help-builtin", "empty-help", "empty-bindings", "empty-actions", "empty-contexts", "settings", "settings-windows", "settings-end", "guide", "guide-columns", "guide-back", "guide-home", "guide-home-wide", "guide-error", "guide-flash", "guide-keys", "guide-window", "guide-held", "guide-recent", "guide-recent-empty", "guide-recent-more", "guide-icons", "tray-menu", "tray-menu-warning", "welcome" }
+        var pages = new[] { "bindings", "bindings-key", "bindings-error", "actions", "actions-window", "actions-focus", "actions-swap", "actions-arrange", "actions-move", "actions-contextual", "actions-contextual-fallback", "bindings-builtin", "bindings-list", "bindings-direct", "bindings-repeat", "bindings-contents", "bindings-icon", "contexts", "help", "help-builtin", "help-other", "empty-help", "empty-bindings", "empty-actions", "empty-contexts", "settings", "settings-windows", "settings-end", "guide", "guide-columns", "guide-back", "guide-home", "guide-home-wide", "guide-error", "guide-flash", "guide-keys", "guide-window", "guide-held", "guide-recent", "guide-recent-empty", "guide-recent-more", "guide-icons", "tray-menu", "tray-menu-warning", "welcome" }
             .Where(p => only is null || only.Contains(p)).ToList();
 
         // A sleeping display renders nothing. Keep it on until the run quits.
@@ -63,7 +63,13 @@ public static class Snapshot
                 {
                     if (page == "help-builtin") help.OpenBuiltIn("Place Window");
                     await Task.Delay(300);
-                    SelfTest.Find<Microsoft.UI.Xaml.Controls.ScrollViewer>(help).First().ChangeView(null, page == "help-builtin" ? help.BuiltInOffset : 0, null, true);
+                    // `help-other`: the card of single built-in actions, with Undo Layout's note (S-115).
+                    // The offsets are measured from the top, so scroll there first.
+                    var scroller = SelfTest.Find<Microsoft.UI.Xaml.Controls.ScrollViewer>(help).First();
+                    scroller.ChangeView(null, 0, null, true);
+                    await Task.Delay(200);
+                    scroller.ChangeView(null,
+                        page switch { "help-builtin" => help.BuiltInOffset, "help-other" => help.OtherOffset, _ => 0 }, null, true);
                 }
                 if (window.CurrentPage is Pages.ActionsPage actions)
                     actions.Refresh(page switch { "actions-window" => "left-half", "actions-focus" => "focus-recent", "actions-swap" => "swap-recent", "actions-arrange" => "arrange-all", "actions-move" => "move-center", "actions-contextual" or "actions-contextual-fallback" => "address-bar", _ => "code" });

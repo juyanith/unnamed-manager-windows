@@ -150,9 +150,17 @@ public sealed partial class HelpPage : Page
     /// How far down the built-in actions start, for the `help-builtin` snapshot.
     public double BuiltInOffset => BuiltIns.TransformToVisual(this).TransformPoint(default).Y - UI.Space.Section * 2;
 
+    /// How far down the card of single built-in actions starts, for the `help-other` snapshot (S-115).
+    public double OtherOffset => BuiltIns.Children.Last().TransformToVisual(this).TransformPoint(default).Y - UI.Space.Section * 4;
+
     private static bool Overridden(string name, Config config) => config.Action(name) is not null;
 
-    private static string RowText(string label, string name, Config config) => $"{label}|{name}|{(Overridden(name, config) ? "overridden" : "")}";
+    private static string RowText(string label, string name, Config config) =>
+        $"{label}|{name}|{(Overridden(name, config) ? "overridden" : "")}{(HelpNote(name) is { } note ? "|" + note : "")}";
+
+    /// "Press again to redo" under Undo Layout (spec v24, S-115).
+    private static string? HelpNote(string name) =>
+        ActionNotes.For(BuiltInActions.Action(name)) is { Length: > 0 } note ? char.ToUpperInvariant(note[0]) + note[1..] : null;
 
     /// "Left half    window-place-left-half", with "Overridden by your action" under the name when it is.
     private static Grid BuiltInRow(string label, string name, Config config)
@@ -160,7 +168,11 @@ public sealed partial class HelpPage : Page
         var grid = new Grid { ColumnSpacing = UI.Space.Md };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+        var labels = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        labels.Children.Add(new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis });
+        if (HelpNote(name) is { } note)
+            labels.Children.Add(new TextBlock { Text = note, Style = Resource<Style>("FieldDescriptionTextStyle") });
+        grid.Children.Add(labels);
         var names = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right };
         names.Children.Add(new TextBlock
         {
@@ -172,7 +184,7 @@ public sealed partial class HelpPage : Page
         if (Overridden(name, config))
             names.Children.Add(new TextBlock { Text = "Overridden by your action", Style = Resource<Style>("FieldDescriptionTextStyle"), HorizontalAlignment = HorizontalAlignment.Right });
         Add(grid, names, 1);
-        AutomationProperties.SetName(grid, $"{label}, {name}{(Overridden(name, config) ? ", overridden by your action" : "")}");
+        AutomationProperties.SetName(grid, $"{label}, {name}{(HelpNote(name) is { } said ? ", " + said.ToLowerInvariant() : "")}{(Overridden(name, config) ? ", overridden by your action" : "")}");
         return grid;
     }
 

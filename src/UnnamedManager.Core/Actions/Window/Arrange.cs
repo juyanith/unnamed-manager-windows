@@ -66,14 +66,14 @@ public sealed class ArrangeFamily : IActionFamily
         {
             ["count"] = new JsonObject
             {
-                ["description"] = "How many windows: the focused one and the ones used before it. \"all\" is every window on the display, up to windows.maxColumns times windows.maxRows. Default 2.",
+                ["description"] = "How many windows: the focused one and the ones used before it. \"all\" is every window on the display, up to the most columns times the most rows that windows.minCell allows. Default 2.",
                 ["oneOf"] = new JsonArray(
                     new JsonObject { ["maximum"] = ArrangeAction.MaxCount, ["minimum"] = ArrangeAction.MinCount, ["type"] = "integer" },
                     new JsonObject { ["enum"] = new JsonArray("all") }),
             },
             ["groups"] = new JsonObject
             {
-                ["description"] = "How many columns or rows. Without it, as many as there are windows, up to windows.maxColumns or windows.maxRows.",
+                ["description"] = "How many columns or rows. Without it, as many as there are windows, up to the most that windows.minCell allows.",
                 ["maximum"] = ArrangeAction.MaxGroups,
                 ["minimum"] = 1,
                 ["type"] = "integer",

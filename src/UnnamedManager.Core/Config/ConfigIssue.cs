@@ -30,6 +30,7 @@ public static class Rule
     public const string NegativeDelay = "negative-delay";
     public const string NegativeGap = "negative-gap";
     public const string BadWindowLimit = "bad-window-limit";
+    public const string BadDisplayKey = "bad-display-key";
     public const string NegativeWindowDistance = "negative-window-distance";
     public const string BadUIValue = "bad-ui-value";
     public const string ReservedChord = "reserved-chord";
@@ -51,6 +52,7 @@ public static class Rule
     public const string UnusedContext = "unused-context";
     public const string KeyNotOnPlatform = "key-not-on-platform";
     public const string OfficeShortcut = "office-shortcut";
+    public const string RetiredSetting = "retired-setting";
 }
 
 public enum Severity { Error, Warning }

@@ -80,10 +80,10 @@ public class SpecFixtureTests
     }
 
     [Fact]
-    public void TheSpecIsPinnedToV23()
+    public void TheSpecIsPinnedToV24()
     {
         using var manifest = JsonDocument.Parse(File.ReadAllText(Path.Combine(SpecFolder, "fixtures", "manifest.json")));
-        Assert.Equal("v23", manifest.RootElement.GetProperty("spec").GetString());
+        Assert.Equal("v24", manifest.RootElement.GetProperty("spec").GetString());
     }
 
     [Fact]

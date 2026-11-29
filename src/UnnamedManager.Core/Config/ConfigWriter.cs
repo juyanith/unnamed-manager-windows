@@ -117,15 +117,37 @@ public static class ConfigWriter
         var d = new WindowSettings();
         var fields = new List<(string, string)>();
         if (windows.Gap != d.Gap) fields.Add(("gap", Number(windows.Gap)));
-        if (windows.MaxColumns != d.MaxColumns) fields.Add(("maxColumns", Number(windows.MaxColumns)));
-        if (windows.MaxRows != d.MaxRows) fields.Add(("maxRows", Number(windows.MaxRows)));
+        // maxColumns and maxRows are retired (spec v24): saving drops them.
+        if (windows.MinCell != d.MinCell) fields.Add(("minCell", Steps(windows.MinCell)));
+        var displays = windows.Displays.Select(p => (p.Key, Value: Display(p.Value))).Where(p => p.Value is not null).Select(p => (p.Key, p.Value!)).ToList();
+        if (displays.Count > 0) fields.Add(("displays", Object(displays)));
         if (windows.MinVisible != d.MinVisible) fields.Add(("minVisible", Number(windows.MinVisible)));
         if (windows.RowTolerance != d.RowTolerance) fields.Add(("rowTolerance", Number(windows.RowTolerance)));
         if (windows.TieTolerance != d.TieTolerance) fields.Add(("tieTolerance", Number(windows.TieTolerance)));
         if (windows.Apps.Count > 0)
-            fields.Add(("apps", Object([.. windows.Apps.Select(a => (a.Key, Object([("focus", Bool(a.Value.Focus)), ("swap", Bool(a.Value.Swap)), ("arrange", Bool(a.Value.Arrange))])))])));
+            fields.Add(("apps", Object([.. windows.Apps.Select(a => (a.Key, AppRules(a.Value)))])));
         return fields.Count == 0 ? null : Object(fields);
     }
+
+    /// Every rule Windows has, and the smallest size only when it isn't 0 (spec v24).
+    private static string AppRules(AppRules rules)
+    {
+        var fields = new List<(string, string)> { ("focus", Bool(rules.Focus)), ("swap", Bool(rules.Swap)), ("arrange", Bool(rules.Arrange)) };
+        if (rules.MinWidth != 0) fields.Add(("minWidth", Number(rules.MinWidth)));
+        if (rules.MinHeight != 0) fields.Add(("minHeight", Number(rules.MinHeight)));
+        return Object(fields);
+    }
+
+    /// A display with neither setting is left out (spec v24).
+    private static string? Display(DisplaySettings display)
+    {
+        var fields = new List<(string, string)>();
+        if (display.Steps is { } steps) fields.Add(("steps", Steps(steps)));
+        if (display.MinCell is { } cell) fields.Add(("minCell", Steps(cell)));
+        return fields.Count == 0 ? null : Object(fields);
+    }
+
+    private static string Steps(StepCount steps) => Object([("across", Number(steps.Across)), ("down", Number(steps.Down))]);
 
     private static string Bool(bool value) => value ? "true" : "false";
 

@@ -177,7 +177,7 @@ public sealed partial class GuideView : UserControl
             Glyph = c.Item is null ? Glyph(c, config) : "",
             IsMarked = GuideIcons.ShowsAppMark(c),
             Icon = c.Item is { } item ? AppIcon(item) : Icon(c, config),
-            Note = c.Item is { } marked ? Note(marked.Marks) : "",
+            Note = c.Item is { } marked ? Note(marked.Marks) : ActionNotes.For(c, config),
             IsHighlighted = highlight == i + 1,
         }).ToList();
         // A chevron, as menus have: 0 turns the page and picks no window (S-101).
@@ -213,7 +213,7 @@ public sealed partial class GuideView : UserControl
         Highlight = null;
         HoldHint.Visibility = Visibility.Collapsed;
         PathItems.ItemsSource = path.Select((title, i) => new PathPart(title, i == 0)).ToList();
-        GuideRow Row(BindingNode e) => new(e.Path.Leader.Key, e.Title, e.IsMenu, config.IsAvailable(e, front) ? null : front?.Name ?? "this app") { Glyph = Glyph(e, config), Icon = Icon(e, config), IsMarked = GuideIcons.ShowsAppMark(e) };
+        GuideRow Row(BindingNode e) => new(e.Path.Leader.Key, e.Title, e.IsMenu, config.IsAvailable(e, front) ? null : front?.Name ?? "this app") { Glyph = Glyph(e, config), Icon = Icon(e, config), IsMarked = GuideIcons.ShowsAppMark(e), Note = ActionNotes.For(e, config) };
         var count = home.Groups.Sum(g => g.Entries.Count);
         ColumnItems.ItemsSource = WithIconSpace(HomeColumns(home, Row, count <= RowsPerColumn));
         CancelKey.Text = config.CancelKey.Label();

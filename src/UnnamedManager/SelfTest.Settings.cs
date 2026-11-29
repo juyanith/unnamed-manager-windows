@@ -26,7 +26,8 @@ public static partial class SelfTest
         Named<NumberBox>("TimeoutBox").Value = -200;
         Named<NumberBox>("GapBox").Value = 9;
         Named<ComboBox>("PositionBox").SelectedIndex = 1;
-        Named<NumberBox>("ColumnsBox").Value = 12;
+        Named<NumberBox>("CellAcrossBox").Value = 120;
+        Named<NumberBox>("CellDownBox").Value = 4;
         Named<NumberBox>("MinVisibleBox").Value = 30;
         page.AddApp(new Actions.StartApp("Calculator", null, "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"));
         await Task.Delay(200);
@@ -45,8 +46,9 @@ public static partial class SelfTest
             && text.Contains("\"cancelKey\": \"Q\"") && App.ThemeMode == "dark", text.Split('\n').FirstOrDefault(l => l.Contains("runtime")) ?? "");
         Check("a negative timeout can't be entered, and the gap keeps to steps of 2",
             c.Runtime.TimeoutMs == 0 && c.Windows.Gap == 10, $"{c.Runtime.TimeoutMs} {c.Windows.Gap}");
-        Check("Maximum columns keeps to 1 to 8, and Smallest visible part is saved",
-            c.Windows.MaxColumns == 8 && c.Windows.MinVisible == 30 && text.Contains("\"maxColumns\": 8"), $"{c.Windows.MaxColumns} {c.Windows.MinVisible}");
+        Check("Smallest cell keeps to 1 to 96 steps and is saved, and so is Smallest visible part",
+            c.Windows.MinCell == new Core.Config.StepCount(96, 4) && c.Windows.MinVisible == 30 && text.Contains("\"minCell\": { \"across\": 96, \"down\": 4 }"),
+            $"{c.Windows.MinCell} {c.Windows.MinVisible}");
         Check("an app added in Apps starts left out of all three, and a checked box saves its rule",
             text.Contains("\"Microsoft.WindowsCalculator_8wekyb3d8bbwe!App\": { \"focus\": true, \"swap\": false, \"arrange\": false }"),
             text.Split('\n').FirstOrDefault(l => l.Contains("\"windows\"")) ?? "");

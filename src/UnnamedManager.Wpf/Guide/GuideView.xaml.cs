@@ -179,7 +179,7 @@ public sealed partial class GuideView : UserControl
             Glyph = c.Item is null ? Glyph(c, config) : "",
             IsMarked = GuideIcons.ShowsAppMark(c),
             Icon = c.Item is { } item ? AppIcon(item) : Icon(c, config),
-            Note = c.Item is { } marked ? Note(marked.Marks) : "",
+            Note = c.Item is { } marked ? Note(marked.Marks) : ActionNotes.For(c, config),
             IsHighlighted = highlight == i + 1,
         }).ToList();
         // A chevron, as menus have: 0 turns the page and picks no window (S-101).

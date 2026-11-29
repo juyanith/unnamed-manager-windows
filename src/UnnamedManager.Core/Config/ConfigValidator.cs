@@ -117,8 +117,26 @@ public static partial class ConfigValidator
         foreach (var (name, value) in new[] { ("maxColumns", config.Windows.MaxColumns), ("maxRows", config.Windows.MaxRows) })
             if (value is < WindowSettings.MinLimit or > WindowSettings.MaxLimit)
                 Error(Rule.BadWindowLimit, $"windows.{name} is {value}. Use a number from {WindowSettings.MinLimit} to {WindowSettings.MaxLimit}.");
+        void Steps(StepCount? steps, string place)
+        {
+            if (steps is not { } s) return;
+            foreach (var (name, value) in new[] { ("across", s.Across), ("down", s.Down) })
+                if (value is < StepCount.Min or > StepCount.Max)
+                    Error(Rule.BadWindowLimit, $"“{name}” in {place} is {value}. Use a number from {StepCount.Min} to {StepCount.Max}.");
+        }
+        Steps(config.Windows.MinCell, "windows.minCell");
+        foreach (var (key, display) in config.Windows.Displays)
+        {
+            if (!Windows.DisplayKey.IsValid(key))
+                Error(Rule.BadDisplayKey, $"“{key}” in windows.displays isn't a display size. Use its width, a lowercase x and its height, such as “3840x1080”.");
+            Steps(display.Steps, $"the steps of “{key}”");
+            Steps(display.MinCell, $"the minCell of “{key}”");
+        }
         foreach (var (name, value) in new[] { ("minVisible", config.Windows.MinVisible), ("rowTolerance", config.Windows.RowTolerance), ("tieTolerance", config.Windows.TieTolerance) })
             if (value < 0) Error(Rule.NegativeWindowDistance, $"windows.{name} can't be negative.");
+        foreach (var (app, rules) in config.Windows.Apps)
+            if (rules.MinWidth < 0 || rules.MinHeight < 0)
+                Error(Rule.NegativeWindowDistance, $"The smallest size of “{app}” in windows.apps can't be negative.");
         if (config.Windows.Apps.Any(a => string.IsNullOrWhiteSpace(a.Key)))
             Error(Rule.BadAppId, "windows.apps has a blank app. Use an exe such as “Code.exe”, or an AppUserModelID.");
 
@@ -222,6 +240,9 @@ public static partial class ConfigValidator
 
         var warnings = new List<ConfigIssue>();
         void Warn(string rule, string message, string subject) => warnings.Add(new ConfigIssue(Severity.Warning, message, subject, rule));
+        foreach (var (name, value) in new[] { ("maxColumns", config.Windows.MaxColumns), ("maxRows", config.Windows.MaxRows) })
+            if (value is not null)
+                Warn(Rule.RetiredSetting, $"windows.{name} does nothing from spec v24: the smallest cell sets Arrange Windows' limits. Saving the file removes it.", name);
         var usedActions = config.Entries.Select(e => e.Action).OfType<string>().ToHashSet();
         foreach (var (id, _) in config.Actions)
             if (!usedActions.Contains(id)) Warn(Rule.UnusedAction, $"Action “{id}” isn't used by any binding.", id);

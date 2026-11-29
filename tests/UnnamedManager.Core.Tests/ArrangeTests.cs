@@ -14,10 +14,13 @@ public class ArrangeTests
     private static readonly PixelRect TopRight = new(720, 25, 720, 438), BottomRight = new(720, 463, 720, 437);
 
     /// The frame each window gets, without the gap, by its index; null for a window left alone.
-    private static PixelRect?[] Arranged(ArrangeAction action, PixelRect[] windows, int maxColumns = 2, int maxRows = 2, PixelRect? usable = null)
+    /// `minCell` is 6 by 6 steps by default, which on these 12 by 12 step displays allows 2 by 2.
+    private static PixelRect?[] Arranged(ArrangeAction action, PixelRect[] windows, StepCount? minCell = null, StepCount? steps = null,
+        PixelRect? usable = null, (int, int)[]? minimums = null)
     {
         var area = usable ?? Wide;
-        var plan = ArrangeGrid.Plan(action, maxColumns, maxRows, area, windows, 2);
+        var plan = ArrangeGrid.Plan(action, steps ?? DisplaySteps.Guess(area.Width, area.Height), minCell ?? WindowSettings.StandardMinCell,
+            area, windows, 2, minimums);
         return [.. Enumerable.Range(0, windows.Length).Select(i => plan.Where(p => p.Window == i).Select(p => (PixelRect?)p.Cell.Rect(area)).FirstOrDefault())];
     }
 
@@ -60,7 +63,7 @@ public class ArrangeTests
         var focused = windows[place];
         windows.RemoveAt(place);
         windows.Insert(0, focused);
-        var frames = Arranged(new ArrangeAction(5), [.. windows], maxColumns: 3).ToList();
+        var frames = Arranged(new ArrangeAction(5), [.. windows], minCell: new(4, 6)).ToList();
         var first = frames[0];
         frames.RemoveAt(0);
         frames.Insert(place, first);
@@ -120,8 +123,8 @@ public class ArrangeTests
         Assert.Equal(TopRight, four[0]);
         Assert.Equal([Wide], Arranged(new ArrangeAction(null), [Small]));
         Assert.Equal([Left, TopRight, BottomRight], Arranged(new ArrangeAction(null), six[..3]));
-        Assert.Equal([480, 480, 480], Arranged(new ArrangeAction(null), six[..3], maxColumns: 4).Select(f => f!.Value.Width));
-        Assert.Equal(8, Arranged(new ArrangeAction(null), Enumerable.Repeat(Small, 10).ToArray(), 8, 8).Count(f => f is not null));
+        Assert.Equal([480, 480, 480], Arranged(new ArrangeAction(null), six[..3], minCell: new(3, 6)).Select(f => f!.Value.Width));
+        Assert.Equal(16, Arranged(new ArrangeAction(null), Enumerable.Repeat(Small, 20).ToArray(), minCell: new(3, 3)).Count(f => f is not null));
     }
 
     [Fact]
@@ -134,6 +137,7 @@ public class ArrangeTests
 
     [Theory]
     [InlineData(1440)]
+    [InlineData(1512)]
     [InlineData(1727)]
     [InlineData(3440)]
     [InlineData(1001)]
@@ -156,7 +160,8 @@ public class ArrangeTests
                         var areas = cells.Select(c => (long)c.Width * c.Height).ToList();
                         Assert.Equal(count, cells.Length);
                         Assert.Equal((long)width * 901, areas.Sum());
-                        Assert.True(areas[0] >= areas.Max() - Math.Max(width, 901), $"{count} in {groups}, {layout}");
+                        // On steps, the leftover steps go from the left or top, so the focused window may get one step less.
+                        Assert.True(areas[0] >= areas.Max() - ((long)width * 901 / 12 * 2 + 1), $"{count} in {groups}, {layout}");
                         Assert.Equal(cells.Cast<PixelRect?>(), Arranged(action, cells, usable: usable));
                     }
                 }
@@ -179,10 +184,104 @@ public class ArrangeTests
         const string start = """{ "version": 1, "entries": [ { "keys": "Ctrl+Alt+K", "title": "K", "action": "window-arrange" } ]""";
         var plain = ConfigLoader.Load(start + " }").Loaded!.Config;
         Assert.DoesNotContain("windows", ConfigWriter.Write(plain));
-        var three = ConfigLoader.Load(start + """, "windows": { "maxColumns": 3 } }""").Loaded!.Config;
-        Assert.Equal(3, three.Windows.MaxColumns);
-        Assert.Contains("""  "windows": { "maxColumns": 3 }""", ConfigWriter.Write(three));
+        var cell = ConfigLoader.Load(start + """, "windows": { "minCell": { "across": 4, "down": 6 } } }""").Loaded!.Config;
+        Assert.Equal(new StepCount(4, 6), cell.Windows.MinCell);
+        Assert.Contains("""  "windows": { "minCell": { "across": 4, "down": 6 } }""", ConfigWriter.Write(cell));
         Assert.Contains(ConfigLoader.Load(start + """, "windows": { "maxRows": 9 } }""").Errors, e => e.Rule == Rule.BadWindowLimit);
         Assert.Contains(ConfigLoader.Load(start + """, "windows": { "maxColumns": 0 } }""").Errors, e => e.Rule == Rule.BadWindowLimit);
+        Assert.Contains(ConfigLoader.Load(start + """, "windows": { "minCell": { "across": 97, "down": 6 } } }""").Errors, e => e.Rule == Rule.BadWindowLimit);
+        Assert.Contains(ConfigLoader.Load(start + """, "windows": { "displays": { "3840×1080": { } } } }""").Errors, e => e.Rule == Rule.BadDisplayKey);
+        Assert.Contains(ConfigLoader.Load(start + """, "windows": { "apps": { "Code.exe": { "minHeight": -1 } } } }""").Errors, e => e.Rule == Rule.NegativeWindowDistance);
+    }
+
+    [Fact]
+    public void TheRetiredLimitsLoadWithAWarningAndAreDroppedWhenSaved()
+    {
+        const string json = """{ "version": 1, "windows": { "maxColumns": 3 }, "entries": [ { "keys": "Ctrl+Alt+K", "title": "K", "action": "window-arrange" } ] }""";
+        var loaded = ConfigLoader.Load(json).Loaded!;
+        Assert.Equal(3, loaded.Config.Windows.MaxColumns);
+        Assert.Equal([(Rule.RetiredSetting, "maxColumns")], loaded.Warnings.Select(w => (w.Rule, w.Subject)));
+        Assert.DoesNotContain("windows", ConfigWriter.Write(loaded.Config));
+    }
+
+    [Fact]
+    public void DisplaysAndEachAppsSmallestSizeReadAndWriteDefaultsLeftOut()
+    {
+        const string windows = """
+  "windows": {
+    "minCell": { "across": 4, "down": 6 },
+    "displays": { "3840x1080": { "steps": { "across": 36, "down": 12 } }, "1512x982": { } },
+    "apps": { "Resolve.exe": { "focus": true, "swap": true, "arrange": true, "minWidth": 1600 } }
+  }
+""";
+        var config = ConfigLoader.Load($$"""{ "version": 1, {{windows}}, "entries": [ { "keys": "Ctrl+Alt+K", "title": "K", "action": "window-tidy" } ] }""").Loaded!.Config;
+        Assert.Equal(new DisplaySettings(new StepCount(36, 12)), config.Windows.Display("3840x1080"));
+        Assert.Equal(1600, config.Windows.Apps[0].Value.MinWidth);
+        var written = ConfigWriter.Write(config);
+        Assert.Contains("""{ "3840x1080": { "steps": { "across": 36, "down": 12 } } }""", written);
+        Assert.Contains("""{ "focus": true, "swap": true, "arrange": true, "minWidth": 1600 }""", written);
+        Assert.DoesNotContain("1512x982", written);
+    }
+
+    private static readonly Screen UltraWide = new(new(0, 0, 7680, 2160), new(0, 0, 7680, 2120), 2), Laptop = new(new(0, 0, 3024, 1964), new(0, 0, 3024, 1900), 2);
+
+    private static (int Columns, int Rows) Limits(WindowSettings settings, Screen screen)
+    {
+        StepCount steps = DisplaySteps.Steps(settings, screen), cell = DisplaySteps.MinCell(settings, screen);
+        return (Math.Max(1, steps.Across / Math.Min(cell.Across, steps.Across)), Math.Max(1, steps.Down / Math.Min(cell.Down, steps.Down)));
+    }
+
+    [Fact]
+    public void StepsComeFromTheDisplaysSettingsOrTheGuessAndMinCellSetsTheLimits()
+    {
+        Assert.Equal("3840x1080", DisplayKey.For(UltraWide));
+        Assert.Equal(new StepCount(36, 12), DisplaySteps.Guess(3840, 1080));
+        Assert.Equal(new StepCount(24, 12), DisplaySteps.Guess(3440, 1440));
+        Assert.Equal(new StepCount(12, 12), DisplaySteps.Guess(1920, 1080));
+        Assert.Equal(new StepCount(12, 24), DisplaySteps.Guess(1080, 2560));
+        var settings = new WindowSettings { Displays = [new("3840x1080", new DisplaySettings(MinCell: new StepCount(4, 6)))] };
+        Assert.Equal((9, 2), Limits(settings, UltraWide));
+        Assert.Equal((2, 2), Limits(settings, Laptop));
+        Assert.Equal((6, 2), Limits(new WindowSettings(), UltraWide));
+        settings = settings with { Displays = [.. settings.Displays, new("1512x982", new DisplaySettings(new StepCount(24, 12)))] };
+        Assert.Equal((4, 2), Limits(settings, Laptop));
+        // A smallest cell larger than the steps counts as all of them.
+        Assert.Equal((1, 1), Limits(new WindowSettings { MinCell = new StepCount(96, 96) }, Laptop));
+        Assert.True(DisplayKey.IsValid("3840x1080"));
+        Assert.False(DisplayKey.IsValid("wide"));
+        Assert.False(DisplayKey.IsValid("0x1080"));
+        Assert.False(DisplayKey.IsValid("3840X1080"));
+    }
+
+    [Fact]
+    public void CellsLandOnStepsTheLeftoverStepsOneEachFromTheLeft()
+    {
+        // 1001 pixels in 12 steps: 7 columns get 2, 2, 2, 2, 2, 1, 1 steps.
+        var usable = new PixelRect(0, 0, 1001, 900);
+        var frames = Arranged(new ArrangeAction(7, 7), [.. Enumerable.Range(0, 7).Select(i => new PixelRect(100 * i, 0, 200, 200))],
+            minCell: new(1, 1), usable: usable).OfType<PixelRect>();
+        Assert.Equal(new[] { 0, 2, 4, 6, 8, 10, 11 }.Select(s => (int)Math.Round(s / 12.0 * 1001, MidpointRounding.AwayFromZero)), frames.Select(f => f.X).Order());
+        // Fewer steps than columns: equal columns.
+        var few = Arranged(new ArrangeAction(3, 3), [Small, Small, Small], steps: new(2, 1), usable: usable).Select(f => f!.Value.Width);
+        Assert.All(few, w => Assert.True(Math.Abs(w - 1001 / 3.0) < 1));
+    }
+
+    [Fact]
+    public void AnAppsSmallestWidthTakesRoomFromTheOtherColumnsWhichKeepMinCell()
+    {
+        var usable = new PixelRect(0, 0, 3840, 1080);
+        PixelRect[] windows = [.. Enumerable.Range(0, 3).Select(i => new PixelRect(1000 * i, 0, 800, 800))];
+        StepCount cell = new(4, 6);
+        Assert.Equal([1280, 1280, 1280], Arranged(new ArrangeAction(3, 3), windows, cell, usable: usable).Select(f => f!.Value.Width));
+        // The focused window needs 1600 pixels, 15 steps: the others share 21, 11 and 10.
+        var wider = Arranged(new ArrangeAction(3, 3), windows, cell, usable: usable, minimums: [(1600, 0)]);
+        Assert.Equal((0, 1600), (wider[0]!.Value.X, wider[0]!.Value.Width));
+        Assert.Equal((1600, 3840), (wider[1]!.Value.X, wider[2]!.Value.Right));
+        // 3000 pixels leaves less than minCell for the others: fewer columns.
+        var fewer = Arranged(new ArrangeAction(3, 3), windows, cell, usable: usable, minimums: [(3000, 0)]);
+        Assert.True(fewer[0]!.Value.Width >= 3000);
+        Assert.Equal(2, fewer.Select(f => f!.Value.X).Distinct().Count());
+        // Wider than the display: the whole width.
+        Assert.Equal(3840, Arranged(new ArrangeAction(), windows[..2], cell, usable: usable, minimums: [(5000, 0)])[0]!.Value.Width);
     }
 }

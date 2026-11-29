@@ -37,6 +37,7 @@ public static partial class SelfTest
             ("window list", CheckWindowListAsync),
             ("app switcher", CheckSwitcherAsync),
             ("dialogs", CheckDialogsAsync),
+            ("layout", CheckLayoutAsync),
             ("focus arrival", CheckFocusArrivalAsync),
             ("entry icons", CheckEntryIconsAsync),
             ("big Home", CheckBigHomeAsync),
