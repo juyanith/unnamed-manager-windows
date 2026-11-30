@@ -152,8 +152,17 @@ public partial class App : Application
             // Agent modes run once the window has drawn its first frame.
             MainWindow.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, async () =>
             {
-                await SelfTest.RunIfRequestedAsync(MainWindow);
-                await Snapshot.RunIfRequestedAsync(MainWindow);
+                // An exception here would end the app in the dispatcher with no trace, so it's logged first.
+                try
+                {
+                    await SelfTest.RunIfRequestedAsync(MainWindow);
+                    await Snapshot.RunIfRequestedAsync(MainWindow);
+                }
+                catch (Exception e)
+                {
+                    AgentLog.Line($"CRASH {e}");
+                    AgentLog.Exit(1);
+                }
             });
         }
     }

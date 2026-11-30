@@ -16,7 +16,10 @@ public static partial class SelfTest
         await Task.Delay(400);
         if (window.CurrentPage is not SettingsPage page) { Check("Settings opens", false); return; }
         var file = await File.ReadAllTextAsync(App.Config.Path);
-        T Named<T>(string name) where T : FrameworkElement => Find<T>(page).First(e => e.Name == name);
+        // A SettingsExpander's items are in an ItemsRepeater, which leaves out of the tree the ones not
+        // in view (on a CI runner's small screen, Place), so a name not in the tree comes from the page.
+        T Named<T>(string name) where T : FrameworkElement =>
+            Find<T>(page).FirstOrDefault(e => e.Name == name) ?? (T)page.FindName(name);
         var sections = Find<TextBlock>(page).Where(t => t.Style == (Style)Application.Current.Resources["BodyStrongTextBlockStyle"]).Select(t => t.Text);
         Check("Settings has the sections Appearance, Guide, Keys, Feedback, Windows, Focus and swap, Borders and dimming, Apps, Startup and About, and no accent picker",
             string.Join(",", sections) == "Appearance,Guide,Keys,Feedback,Windows,Focus and swap,Borders and dimming,Apps,Startup,About", string.Join(",", sections));
