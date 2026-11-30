@@ -139,7 +139,7 @@
                                 <Button x:Name="FocusedColorButton" AutomationProperties.Name="Focused window color" ToolTipService.ToolTip="Choose a color">
                                     <Border x:Name="FocusedSwatch" Width="{StaticResource SwatchSize}" Height="{StaticResource SwatchSize}" CornerRadius="{StaticResource ControlCornerRadius}" />
                                     <Button.Flyout>
-                                        <Flyout x:Name="FocusedFlyout" Closed="OnFocusedColorClosed">
+                                        <Flyout x:Name="FocusedFlyout" Opening="OnFocusedColorOpening" Closed="OnFocusedColorClosed">
                                             <ColorPicker x:Name="FocusedPicker" IsAlphaEnabled="True" IsMoreButtonVisible="True" />
                                         </Flyout>
                                     </Button.Flyout>
@@ -150,7 +150,7 @@
                             <Button x:Name="PinnedColorButton" AutomationProperties.Name="Pinned window color" ToolTipService.ToolTip="Choose a color">
                                 <Border x:Name="PinnedSwatch" Width="{StaticResource SwatchSize}" Height="{StaticResource SwatchSize}" CornerRadius="{StaticResource ControlCornerRadius}" />
                                 <Button.Flyout>
-                                    <Flyout x:Name="PinnedFlyout" Closed="OnPinnedColorClosed">
+                                    <Flyout x:Name="PinnedFlyout" Opening="OnPinnedColorOpening" Closed="OnPinnedColorClosed">
                                         <ColorPicker x:Name="PinnedPicker" IsAlphaEnabled="True" IsMoreButtonVisible="True" />
                                     </Flyout>
                                 </Button.Flyout>

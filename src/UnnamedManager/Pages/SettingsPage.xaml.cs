@@ -153,8 +153,6 @@ public sealed partial class SettingsPage : Page
         var pinned = ColorOf(border.Pinned) ?? ColorOf(BorderSettings.StandardPinned)!.Value;
         FocusedSwatch.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(focused);
         PinnedSwatch.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(pinned);
-        FocusedPicker.Color = focused;
-        PinnedPicker.Color = pinned;
         DimToggle.IsOn = windows.Dim > 0;
         DimSlider.Value = Math.Round((windows.Dim > 0 ? windows.Dim : StartDim) * 100);
     }
@@ -192,6 +190,13 @@ public sealed partial class SettingsPage : Page
     private void OnUseAccent(object sender, RoutedEventArgs e) =>
         ChangeBorder(UseAccentBox.IsChecked == true ? "Use accent color" : "Choose focused color",
             b => b with { Focused = UseAccentBox.IsChecked == true ? null : Hex(AccentColor()) });
+
+    // A picker gets its color only as its flyout opens, so a refresh never touches a picker that isn't showing.
+    private void OnFocusedColorOpening(object? sender, object e) =>
+        FocusedPicker.Color = ColorOf(Editor.Draft.Windows.Border.Focused) ?? AccentColor();
+
+    private void OnPinnedColorOpening(object? sender, object e) =>
+        PinnedPicker.Color = ColorOf(Editor.Draft.Windows.Border.Pinned ?? BorderSettings.StandardPinned)!.Value;
 
     private void OnFocusedColorClosed(object? sender, object e) => SetBorderColor("focused", FocusedPicker.Color);
 
