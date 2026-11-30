@@ -27,3 +27,8 @@ The shared glossary, [../spec/GLOSSARY.md](../spec/GLOSSARY.md), names every ide
 | Apps (Settings) | The Settings group that leaves an app's windows out of Focus Window, Swap Window or Arrange Windows (`windows.apps`). A checked box means the app takes part. | Excluded apps, Left out |
 | Tidy Windows | The `window.tidy` action (spec v24), as in the shared glossary. Never "snap": Snap is Windows' own way of putting windows in halves and layouts. | Snap windows, Snap layout |
 | Smallest cell | Settings' words for `windows.minCell` (spec v24): the smallest cell Arrange Windows makes, in steps across and down. It sets the most columns and rows. | Maximum columns, Maximum rows, Minimum cell |
+| Pin Window | The `window.pin` action (spec v25): pins the window you're in to its desktop, its place, or both, or unpins it. Windows says "desktop" for the spec's Space: "Its desktop", "Its place", "Its desktop and place". | Lock window, Always on top, Sticky |
+| Pinned window | A window with a pin. One pinned in place isn't moved by this app's actions; one pinned to its desktop isn't sent to another. Dragging it still works. Not "always on top", which is a different thing on Windows. | Locked, Fixed |
+| Edge strip | The strip a window pinned down one side of the display takes, so Tidy Windows and Arrange Windows lay out the rest (spec v25). | Reserved area, Sidebar |
+| Border | The ring around the focused window and each pinned one (`windows.border`, spec v25), this app's own window kept next to the window, below it or above it (`place`, spec v26). Not Windows 11's own 1-pixel window border. | Outline, Highlight, Frame |
+| Dimming | The faint dark layer behind the focused window, on each display (`windows.dim`, spec v25). | Shade, Fade, Focus mode |

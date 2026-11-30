@@ -34,6 +34,7 @@
     <Compile Include="..\UnnamedManager\ConfigStore.cs" Link="Shared\ConfigStore.cs" />
     <Compile Include="..\UnnamedManager\Actions\ActionRunner.cs" Link="Shared\Actions\ActionRunner.cs" />
     <Compile Include="..\UnnamedManager\Actions\AppSwitcher.cs" Link="Shared\Actions\AppSwitcher.cs" />
+    <Compile Include="..\UnnamedManager\Actions\BorderOverlay.cs" Link="Shared\Actions\BorderOverlay.cs" />
     <Compile Include="..\UnnamedManager\Actions\ShellIcons.cs" Link="Shared\Actions\ShellIcons.cs" />
     <Compile Include="..\UnnamedManager\Actions\StartApps.cs" Link="Shared\Actions\StartApps.cs" />
     <Compile Include="..\UnnamedManager\Actions\VirtualDesktops.cs" Link="Shared\Actions\VirtualDesktops.cs" />

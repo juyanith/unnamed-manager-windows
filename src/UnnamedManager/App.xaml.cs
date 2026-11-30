@@ -50,7 +50,20 @@ public partial class App : Application
     {
         InitializeComponent();
         UnhandledException += (_, e) => AgentLog.Line($"CRASH {e.Exception}");
+        // On a CI runner, an exception thrown in a dispatcher callback ends the app in CoreMessagingXP
+        // with no managed trace, so every exception is logged as it's thrown.
+        if (Environment.GetEnvironmentVariable("APP_CI") == "1")
+            AppDomain.CurrentDomain.FirstChanceException += (_, e) =>
+            {
+                if (_logging) return;
+                _logging = true;
+                try { AgentLog.Line($"THROWN {e.Exception.GetType().Name}: {e.Exception.Message}\n{Environment.StackTrace}"); }
+                catch (Exception) { }
+                finally { _logging = false; }
+            };
     }
+
+    [ThreadStatic] private static bool _logging;
 
     /// Names this copy, so a second start finds it: per user session, and per test config.
     public static string InstanceKey => AppPaths.IsOverridden
@@ -121,6 +134,8 @@ public partial class App : Application
         Tray.Selected += () => MainWindow.Open("bindings");
         Tray.ShowMenuRequested += () => OpenTrayMenuAtCursor(keyboard: true);
         Tray.Add();
+        // Borders and dimming draw on the real screen, so snapshots and the self-test leave them off.
+        if (!agent) Actions.ActionRunner.StartBorders();
         Config.Changed += OnConfigChanged;
         // Snapshots need no keys.
         if (!Snapshot.Requested && Prefs.Current.Enabled && Config.Current is { } loaded) Keys.Start(_started = loaded);
@@ -137,8 +152,17 @@ public partial class App : Application
             // Agent modes run once the window has drawn its first frame.
             MainWindow.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, async () =>
             {
-                await SelfTest.RunIfRequestedAsync(MainWindow);
-                await Snapshot.RunIfRequestedAsync(MainWindow);
+                // An exception here would end the app in the dispatcher with no trace, so it's logged first.
+                try
+                {
+                    await SelfTest.RunIfRequestedAsync(MainWindow);
+                    await Snapshot.RunIfRequestedAsync(MainWindow);
+                }
+                catch (Exception e)
+                {
+                    AgentLog.Line($"CRASH {e}");
+                    AgentLog.Exit(1);
+                }
             });
         }
     }

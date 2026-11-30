@@ -47,7 +47,8 @@ Each page opens with its title in `TitleTextBlockStyle` and its commands in a `C
 - **Feedback:** Flash on a key that isn't bound, Play a sound.
 - **Windows:** Gap between windows (`NumberBox`, 0 to 64 epx, steps of 2), Smallest cell across and Smallest cell down (1 to 96 steps) for Arrange Windows (S-065, S-116; Maximum columns and rows before spec v24).
 - **Focus and swap:** Smallest visible part, Same row within and Equally near within (`NumberBox`, 0 to 200 epx) (S-067).
-- **Apps:** a card per app in `windows.apps`, with Focus, Swap and Arrange check boxes and Remove, then Add an app with Choose app and Browse. A new app starts with every box clear, since you add one to leave it out (S-069).
+- **Borders and dimming:** Show borders, a `SettingsExpander` with Border width (1 to 32 epx), Corner radius (0 to 64 epx), Place (Below the window, Above the window), Focused window (Use accent color, and a color button) and Pinned window (a color button). A color button shows a swatch and opens a flyout with a `ColorPicker`, with opacity; the color is saved when the flyout closes, so dragging in the picker is one undo step. Then Dim behind the focused window (toggle, and a slider from 5 to 50 percent) (S-118, S-119). Turning either on starts from the spec's good start: a width of 4, a dimming of 0.1.
+- **Apps:** a card per app in `windows.apps`, with Focus, Swap, Arrange and Border check boxes and Remove, then Add an app with Choose app and Browse. A new app starts with Focus, Swap and Arrange clear, since you add one to leave it out (S-069), and Border checked.
 - **Startup:** Run at startup (toggle). When Task Manager turned it off, the card says so and offers "Open startup apps" (`ms-settings:startupapps`).
 - **About:** Unnamed Manager and its version, with "Open config file" and "Open log folder".
 

@@ -65,6 +65,13 @@ public sealed record WindowSettings
     public double TieTolerance { get; init; } = 2;
     /// Rules for each app's windows, keyed by app id, in file order (spec v15).
     public IReadOnlyList<KeyValuePair<string, AppRules>> Apps { get; init; } = [];
+    /// Rings around the focused window and pinned ones (spec v25, v26). Off unless `Width` is above 0.
+    public BorderSettings Border { get; init; } = new();
+    /// How dark the layer behind the focused window is, from 0, off, to 1 (spec v25).
+    public double Dim { get; init; }
+
+    /// Whether an app's windows get a border: false for one with `"border": false` (spec v25).
+    public bool ShowsBorder(FrontApp? app) => app is null || !Apps.Any(a => !a.Value.Border && app.Is(a.Key));
 
     /// The app ids an action leaves out: those whose `rule` is false.
     public IReadOnlyList<string> LeftOut(Func<AppRules, bool> rule) => [.. Apps.Where(a => !rule(a.Value)).Select(a => a.Key)];
@@ -74,6 +81,7 @@ public sealed record WindowSettings
 
     public bool Equals(WindowSettings? other) => other is not null
         && (Gap, MinCell, MaxColumns, MaxRows, MinVisible, RowTolerance, TieTolerance) == (other.Gap, other.MinCell, other.MaxColumns, other.MaxRows, other.MinVisible, other.RowTolerance, other.TieTolerance)
+        && Border == other.Border && Dim == other.Dim
         && Displays.SequenceEqual(other.Displays) && Apps.SequenceEqual(other.Apps);
 
     public override int GetHashCode() => HashCode.Combine(Gap, MinCell, MinVisible, RowTolerance, TieTolerance, Displays.Count, Apps.Count);
@@ -92,13 +100,41 @@ public readonly record struct StepCount(int Across, int Down)
     public override string ToString() => $"{Across} × {Down}";
 }
 
+/// `windows.border` (spec v25, v26): rings around the focused window and pinned ones.
+/// `Focused` null follows Windows' accent color; colors stay as written, so the
+/// validator can name a bad one.
+public sealed record BorderSettings(double Width = 0, double Radius = 16, string? Focused = null, string? Pinned = null, string Place = BorderSettings.Below)
+{
+    public const string Below = "below", Above = "above", StandardPinned = "#FF9500";
+    public static readonly string[] Places = [Below, Above];
+
+    public bool IsOn => Width > 0;
+    public bool IsAbove => Place == Above;
+
+    /// Red, green, blue and opacity of `#RRGGBB` or `#RRGGBBAA`, or null for anything else.
+    public static (byte R, byte G, byte B, byte A)? Components(string? hex)
+    {
+        if (hex is not { Length: 7 or 9 } || hex[0] != '#') return null;
+        var bytes = new byte[4] { 0, 0, 0, 255 };
+        for (var i = 0; i < (hex.Length - 1) / 2; i++)
+            if (!byte.TryParse(hex.AsSpan(1 + 2 * i, 2), System.Globalization.NumberStyles.AllowHexSpecifier, System.Globalization.CultureInfo.InvariantCulture, out bytes[i]))
+                return null;
+        return (bytes[0], bytes[1], bytes[2], bytes[3]);
+    }
+
+    /// A color as the file writes it: `#RRGGBB`, with `AA` only when it isn't solid.
+    public static string Hex(byte r, byte g, byte b, byte a = 255) =>
+        a == 255 ? $"#{r:X2}{g:X2}{b:X2}" : $"#{r:X2}{g:X2}{b:X2}{a:X2}";
+}
+
 /// One display's settings in `windows.displays` (spec v24); null uses the guess, or the shared `minCell`.
 public sealed record DisplaySettings(StepCount? Steps = null, StepCount? MinCell = null);
 
 /// Which window actions take an app's windows (spec v15). False leaves them out.
 /// `MinWidth` and `MinHeight` are the smallest size, in effective pixels, that Arrange
-/// Windows and Tidy Windows give its windows (spec v24); 0 sets none.
-public sealed record AppRules(bool Focus = true, bool Swap = true, bool Arrange = true, double MinWidth = 0, double MinHeight = 0);
+/// Windows and Tidy Windows give its windows (spec v24); 0 sets none. `Border` false: its
+/// windows never get a border (spec v25).
+public sealed record AppRules(bool Focus = true, bool Swap = true, bool Arrange = true, double MinWidth = 0, double MinHeight = 0, bool Border = true);
 
 /// What a list holds (spec v18, Lists). Values stay as written, so the validator can
 /// name a wrong one. `Minimized` and `Spaces` are null when the file leaves them out,

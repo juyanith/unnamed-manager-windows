@@ -1649,6 +1649,66 @@ UX:
 Status: doing
 Verified: unit tests (`TidyTests`: undo, redo, moved and closed windows, nothing to undo, a layout that moves nothing), the shared self-test in both apps (undo and redo, the Guide's note), Help's row (WinUI self-test); help-other in light and dark. Left: the manual line.
 
+## M18 Spec v25 and v26
+
+Spec v25 adds Pin Window, which keeps a window on its desktop, in its place, or both, so this app's actions leave it alone; the edge strip, which has Tidy Windows and Arrange Windows lay out the rest of the display beside a window pinned down one side; and borders and dimming, which show the focused window and the pinned ones. Spec v26 lets a border sit above its window instead of below it. S-117 changes the config and the pin, so it goes first.
+
+### S-117 Pin a window to its desktop and its place
+As the user, I pin a chat or terminal window down one side of the display, so Send to Desktop, Tidy Windows and Arrange Windows leave it alone and lay out the other windows beside it.
+Screens: actions, help
+Depends: S-114, S-113, spec v25
+Apps: WinUI, WPF
+Mac: S-102 (0.8.0)
+Acceptance:
+- [unit] `window.pin` has `pin`: `space`, `position` or `both` (default); built-in names `window-pin`, `window-pin-space`, `window-pin-position`, `window-pin-both`; any other value is `bad-window-value`; the spec-v25 fixtures pass.
+- [unit] The edge strip: a pinned window covering a whole side of the area left, to within one step, takes a strip rounded out to a step; strips are taken one at a time in the order windows were pinned; a strip that would leave less than a step floats. The Mac's numbers are tests.
+- [self] A window pinned in place doesn't move for Place Window or Swap Window, with "This window is pinned in place. Pin Window again to unpin it."; one pinned to its desktop isn't sent, with "This window is pinned to its desktop. Pin Window again to unpin it."
+- [self] Tidy Windows leaves the pinned window where it is and lays out the others in the area its strip leaves; Undo Layout leaves a window pinned since where it is.
+- [self] The toggle: a window with every part named loses them, otherwise it gains them. Help lists Pin Window's three names, and the Built in menu has Pin Window (3).
+- [manual] On real windows, a key bound to window-pin keeps a window down the left while window-tidy lays out the rest, in both apps.
+UX:
+- Pins are kept in memory and last until the window closes or the app quits. Minimize still works on a pinned window. `window-pin-both` loads but isn't listed, since it's `window-pin`, as `window-arrange-2` is `window-arrange`.
+- The action form has Pin to: Its desktop and place, Its desktop, Its place. Windows words: "desktop" for the spec's Space.
+- Glossary: "Pin Window", "Pinned window", "Edge strip".
+Status: doing
+Verified: unit tests (`PinTests`: the edge strip with the Mac's numbers, the toggle, the action, what a pin stops, Tidy, Arrange and Undo Layout around a pinned window; the 190 spec-v26 fixtures), the shared self-test in both apps (Place, Swap, Send to Desktop, Tidy beside the strip, the toggle), Help's rows and the Built in menu (WinUI self-test), local CI on Arm64 and x64. Left: the manual line.
+
+### S-118 See the focused window and pinned ones with borders and dimming
+As the user, I see which window has focus by a ring in the accent color and a faint dimming of everything behind it, and which windows are pinned by a ring in their own color.
+Screens: settings
+Depends: S-117, spec v25
+Apps: WinUI, WPF
+Mac: S-103 (0.8.0)
+Acceptance:
+- [unit] `windows.border` (`width`, `radius`, `focused`, `pinned`) and `windows.dim` read and write, defaults left out; a bad color is `bad-color`, a dim outside 0 to 1 is `bad-dim`, a negative width or radius is `negative-window-distance`; an app's `"border": false` is written only when false.
+- [unit] The ring's shape covers its band, stops at the window's edge and fills in past the window's rounded corners.
+- [self] Through the real overlay, on a window of the test's own: the ring sticks out the width past the window's edges in the file's color, sits directly below the window, and the dimming sits below the ring, one layer for each display; with both off, nothing shows.
+- [self] Show borders saves a width of 4; a color from the picker is saved as hex, with opacity when it isn't solid; Dim behind the focused window saves 0.1; an app's Border unchecked saves `"border": false`; each undoes.
+- [snap] Settings has Borders and dimming: Show borders with Border width, Corner radius, Place, Focused window (Use accent color) and Pinned window colors, and Dim behind the focused window with its slider. Each app card has a Border box.
+- [manual] Each ring sits directly below its window and hides while the window moves; the dimming sits below the focused window's ring; nothing shows while both are off; a ring follows its window to another desktop.
+UX:
+- Both are off by default. Rings and dimming are this app's own layered windows on a thread of their own, checked ten times a second, so neither app's UI thread is involved. They're tool windows that take no clicks or focus, and stay out of Alt+Tab and Task View.
+- A focused color left out follows Windows' accent color. Windows 11 rounds windows by 8, so a radius of 8 to 10 fits; the spec's default is 16.
+- Glossary: "Border", "Dimming".
+Status: doing
+Verified: unit tests (`PinTests`: reading, writing, the rules; `BorderRingTests`: the ring's shape), the shared self-test in both apps through the real overlay (the ring's size and color, directly below its window, the dimming below it, nothing while off), Settings saving and undoing (WinUI self-test), settings-borders and settings-end in light and dark, grid checks, local CI on Arm64 and x64. Left: the manual line.
+
+### S-119 Choose whether a border sits below or above its window
+As the user, I choose whether each ring sits below its window, where a corner radius that's a little off only thickens the corners, or above it, where the window's shadow can't darken its bottom edge.
+Screens: settings
+Depends: S-118, spec v26
+Apps: WinUI, WPF
+Mac: S-104 (0.8.0)
+Acceptance:
+- [unit] `windows.border.place` reads and writes, `below` left out; another value is `bad-border-value`; the spec-v26 fixtures pass.
+- [self] With place above, the ring is directly above its window. Place set to Above the window saves `"place": "above"`, and undoes.
+- [snap] Borders and dimming has a Place picker, Below the window or Above the window, after Corner radius.
+- [manual] Above, the ring is one even color all round and windows in front still cover it; the dimming stays below the window.
+UX:
+- Below stays the default. Above draws over the window's shadow, so a radius a little larger than the window's looks best.
+Status: doing
+Verified: unit tests (reading, writing, `bad-border-value`), the shared self-test in both apps (the ring directly above its window), the Place picker saving and undoing (WinUI self-test), settings-borders in light and dark. Left: the manual line.
+
 ## Later
 - Settings for each display (`windows.displays`: steps and smallest cell) and each app's smallest size in Settings, as the Mac's Settings › Windows has them (Mac S-101). Until then they're in the config file only.
 - An editor, Settings and Welcome for the WPF app. Until then you edit the config file there, and S-079 and the editor stories in M12 are WinUI only.

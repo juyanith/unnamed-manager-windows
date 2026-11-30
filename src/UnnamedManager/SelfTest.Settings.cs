@@ -16,10 +16,13 @@ public static partial class SelfTest
         await Task.Delay(400);
         if (window.CurrentPage is not SettingsPage page) { Check("Settings opens", false); return; }
         var file = await File.ReadAllTextAsync(App.Config.Path);
-        T Named<T>(string name) where T : FrameworkElement => Find<T>(page).First(e => e.Name == name);
+        // A SettingsExpander's items are in an ItemsRepeater, which leaves out of the tree the ones not
+        // in view (on a CI runner's small screen, Place), so a name not in the tree comes from the page.
+        T Named<T>(string name) where T : FrameworkElement =>
+            Find<T>(page).FirstOrDefault(e => e.Name == name) ?? (T)page.FindName(name);
         var sections = Find<TextBlock>(page).Where(t => t.Style == (Style)Application.Current.Resources["BodyStrongTextBlockStyle"]).Select(t => t.Text);
-        Check("Settings has the sections Appearance, Guide, Keys, Feedback, Windows, Focus and swap, Apps, Startup and About, and no accent picker",
-            string.Join(",", sections) == "Appearance,Guide,Keys,Feedback,Windows,Focus and swap,Apps,Startup,About", string.Join(",", sections));
+        Check("Settings has the sections Appearance, Guide, Keys, Feedback, Windows, Focus and swap, Borders and dimming, Apps, Startup and About, and no accent picker",
+            string.Join(",", sections) == "Appearance,Guide,Keys,Feedback,Windows,Focus and swap,Borders and dimming,Apps,Startup,About", string.Join(",", sections));
 
         Named<ComboBox>("ThemeBox").SelectedIndex = 1;
         Named<NumberBox>("DelayBox").Value = 350;
@@ -33,6 +36,13 @@ public static partial class SelfTest
         await Task.Delay(200);
         page.SetAppRule("Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", "Focus", true);
         Named<ToggleSwitch>("BellToggle").IsOn = false;
+        // S-118, S-119: borders, their place, a color from the picker, dimming, and an app left without a border.
+        Named<ToggleSwitch>("BordersToggle").IsOn = true;
+        await Task.Delay(100);
+        page.SetBorderColor("pinned", Windows.UI.Color.FromArgb(128, 255, 0, 0));
+        Named<ComboBox>("BorderPlaceBox").SelectedIndex = 1;
+        Named<ToggleSwitch>("DimToggle").IsOn = true;
+        page.SetAppRule("Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", "Border", false);
         page.StartRecording("cancel");
         page.OnRecorded(new Core.Config.Chord(Core.Config.Modifiers.Ctrl, Core.Config.KeyName.Q));
         var modifier = page.KeyErrorText;
@@ -50,7 +60,10 @@ public static partial class SelfTest
             c.Windows.MinCell == new Core.Config.StepCount(96, 4) && c.Windows.MinVisible == 30 && text.Contains("\"minCell\": { \"across\": 96, \"down\": 4 }"),
             $"{c.Windows.MinCell} {c.Windows.MinVisible}");
         Check("an app added in Apps starts left out of all three, and a checked box saves its rule",
-            text.Contains("\"Microsoft.WindowsCalculator_8wekyb3d8bbwe!App\": { \"focus\": true, \"swap\": false, \"arrange\": false }"),
+            text.Contains("\"Microsoft.WindowsCalculator_8wekyb3d8bbwe!App\": { \"focus\": true, \"swap\": false, \"arrange\": false, \"border\": false }"),
+            text.Split('\n').FirstOrDefault(l => l.Contains("\"windows\"")) ?? "");
+        Check("Show borders saves a width of 4, a color from the picker is saved as hex with its opacity, Place saves above, and Dim behind the focused window saves 0.1",
+            text.Contains("\"border\": { \"width\": 4, \"pinned\": \"#FF000080\", \"place\": \"above\" }, \"dim\": 0.1"),
             text.Split('\n').FirstOrDefault(l => l.Contains("\"windows\"")) ?? "");
         Check("a cancel key with modifiers is refused and says why", modifier == "Use one key with no modifiers.", modifier ?? "");
         while (App.Editor.UndoName is not null && await File.ReadAllTextAsync(App.Config.Path) != file) App.Editor.Undo();

@@ -22,6 +22,13 @@ public sealed class ActionRunner
     /// Carries out the window actions (M3). The self-test swaps in a fake window system.
     public static Core.Windows.WindowControl Windows { get; set; } = new(new Win32WindowSystem(), () => App.Config.Current?.Config.Windows ?? new WindowSettings());
 
+    /// Borders and dimming (spec v25), once the app starts them. They follow the pins of
+    /// `Windows` at the time, so a self-test's fake windows never get rings.
+    public static BorderOverlay? Borders { get; private set; }
+
+    public static void StartBorders() =>
+        Borders ??= new BorderOverlay(() => App.Config.Current?.Config.Windows ?? new WindowSettings(), () => Windows.PinnedNow);
+
     /// The last failure, for the Guide and the log (S-016).
     public ActionFailure? LastFailure { get; private set; }
 

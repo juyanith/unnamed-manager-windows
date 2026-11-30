@@ -32,6 +32,9 @@ public static class Rule
     public const string BadWindowLimit = "bad-window-limit";
     public const string BadDisplayKey = "bad-display-key";
     public const string NegativeWindowDistance = "negative-window-distance";
+    public const string BadColor = "bad-color";
+    public const string BadDim = "bad-dim";
+    public const string BadBorderValue = "bad-border-value";
     public const string BadUIValue = "bad-ui-value";
     public const string ReservedChord = "reserved-chord";
     public const string UndefinedAction = "undefined-action";

@@ -151,6 +151,12 @@ public abstract record WindowCommand
         public override string Verb => "tidy";
     }
 
+    /// Pin Window (spec v25): `Scope` is space, position or both.
+    public sealed record Pin(string Scope) : WindowCommand
+    {
+        public override string Verb => "pin";
+    }
+
     /// Undo Layout (spec v24).
     public sealed record UndoLayout : WindowCommand
     {

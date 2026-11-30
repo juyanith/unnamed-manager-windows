@@ -126,6 +126,21 @@ public static class ConfigWriter
         if (windows.TieTolerance != d.TieTolerance) fields.Add(("tieTolerance", Number(windows.TieTolerance)));
         if (windows.Apps.Count > 0)
             fields.Add(("apps", Object([.. windows.Apps.Select(a => (a.Key, AppRules(a.Value)))])));
+        if (Border(windows.Border) is { } border) fields.Add(("border", border));
+        if (windows.Dim != d.Dim) fields.Add(("dim", Number(windows.Dim)));
+        return fields.Count == 0 ? null : Object(fields);
+    }
+
+    /// `windows.border`, each field left out at its default, and the whole object when all are (spec v25, v26).
+    private static string? Border(BorderSettings border)
+    {
+        var d = new BorderSettings();
+        var fields = new List<(string, string)>();
+        if (border.Width != d.Width) fields.Add(("width", Number(border.Width)));
+        if (border.Radius != d.Radius) fields.Add(("radius", Number(border.Radius)));
+        if (border.Focused is { } focused) fields.Add(("focused", Quote(focused)));
+        if (border.Pinned is { } pinned) fields.Add(("pinned", Quote(pinned)));
+        if (border.Place != d.Place) fields.Add(("place", Quote(border.Place)));
         return fields.Count == 0 ? null : Object(fields);
     }
 
@@ -135,6 +150,8 @@ public static class ConfigWriter
         var fields = new List<(string, string)> { ("focus", Bool(rules.Focus)), ("swap", Bool(rules.Swap)), ("arrange", Bool(rules.Arrange)) };
         if (rules.MinWidth != 0) fields.Add(("minWidth", Number(rules.MinWidth)));
         if (rules.MinHeight != 0) fields.Add(("minHeight", Number(rules.MinHeight)));
+        // `border` only when it's false (spec v25).
+        if (!rules.Border) fields.Add(("border", "false"));
         return Object(fields);
     }
 

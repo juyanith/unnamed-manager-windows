@@ -116,8 +116,58 @@
                     <NumberBox Width="{StaticResource SettingsNumberWidth}" x:Name="TieToleranceBox" AutomationProperties.Name="Equally near within, in effective pixels" LargeChange="10" Maximum="200" Minimum="0" SmallChange="1" SpinButtonPlacementMode="Compact" ValidationMode="InvalidInputOverwritten" ValueChanged="OnTieTolerance" />
                 </toolkit:SettingsCard>
 
+                <TextBlock x:Name="BordersHeader" Margin="{StaticResource SettingsGroupMargin}" Style="{StaticResource BodyStrongTextBlockStyle}" Text="Borders and dimming" />
+                <toolkit:SettingsExpander x:Name="BordersExpander" Description="A ring around the window you're in, in your accent color, and around each pinned window in its own. Windows in front cover it, and it hides while a window moves." Header="Show borders" IsExpanded="True">
+                    <toolkit:SettingsExpander.HeaderIcon><FontIcon Glyph="&#xE81E;" /></toolkit:SettingsExpander.HeaderIcon>
+                    <ToggleSwitch x:Name="BordersToggle" AutomationProperties.Name="Show borders" Toggled="OnBorders" />
+                    <toolkit:SettingsExpander.Items>
+                        <toolkit:SettingsCard Description="How far the ring reaches past the window's edges." Header="Border width (epx)">
+                            <NumberBox Width="{StaticResource SettingsNumberWidth}" x:Name="BorderWidthBox" AutomationProperties.Name="Border width, in effective pixels" LargeChange="2" Maximum="32" Minimum="1" SmallChange="1" SpinButtonPlacementMode="Compact" ValidationMode="InvalidInputOverwritten" ValueChanged="OnBorderWidth" />
+                        </toolkit:SettingsCard>
+                        <toolkit:SettingsCard Description="The corner radius the ring assumes windows have. Windows 11 rounds them by 8." Header="Corner radius (epx)">
+                            <NumberBox Width="{StaticResource SettingsNumberWidth}" x:Name="BorderRadiusBox" AutomationProperties.Name="Corner radius, in effective pixels" LargeChange="4" Maximum="64" Minimum="0" SmallChange="1" SpinButtonPlacementMode="Compact" ValidationMode="InvalidInputOverwritten" ValueChanged="OnBorderRadius" />
+                        </toolkit:SettingsCard>
+                        <toolkit:SettingsCard Description="Below, a radius a little off only thickens the corners, but the window's shadow darkens the bottom edge. Above, the ring is one even color; set the radius a little larger than the window's." Header="Place">
+                            <ComboBox x:Name="BorderPlaceBox" AutomationProperties.Name="Place" SelectionChanged="OnBorderPlace">
+                                <ComboBoxItem Content="Below the window" Tag="below" />
+                                <ComboBoxItem Content="Above the window" Tag="above" />
+                            </ComboBox>
+                        </toolkit:SettingsCard>
+                        <toolkit:SettingsCard Header="Focused window">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpaceSm}">
+                                <CheckBox x:Name="UseAccentBox" Click="OnUseAccent" Content="Use accent color" MinWidth="0" />
+                                <Button x:Name="FocusedColorButton" AutomationProperties.Name="Focused window color" ToolTipService.ToolTip="Choose a color">
+                                    <Border x:Name="FocusedSwatch" Width="{StaticResource SwatchSize}" Height="{StaticResource SwatchSize}" CornerRadius="{StaticResource ControlCornerRadius}" />
+                                    <Button.Flyout>
+                                        <Flyout x:Name="FocusedFlyout" Opening="OnFocusedColorOpening" Closed="OnFocusedColorClosed">
+                                            <ColorPicker x:Name="FocusedPicker" IsAlphaEnabled="True" IsMoreButtonVisible="True" />
+                                        </Flyout>
+                                    </Button.Flyout>
+                                </Button>
+                            </StackPanel>
+                        </toolkit:SettingsCard>
+                        <toolkit:SettingsCard Header="Pinned window">
+                            <Button x:Name="PinnedColorButton" AutomationProperties.Name="Pinned window color" ToolTipService.ToolTip="Choose a color">
+                                <Border x:Name="PinnedSwatch" Width="{StaticResource SwatchSize}" Height="{StaticResource SwatchSize}" CornerRadius="{StaticResource ControlCornerRadius}" />
+                                <Button.Flyout>
+                                    <Flyout x:Name="PinnedFlyout" Opening="OnPinnedColorOpening" Closed="OnPinnedColorClosed">
+                                        <ColorPicker x:Name="PinnedPicker" IsAlphaEnabled="True" IsMoreButtonVisible="True" />
+                                    </Flyout>
+                                </Button.Flyout>
+                            </Button>
+                        </toolkit:SettingsCard>
+                    </toolkit:SettingsExpander.Items>
+                </toolkit:SettingsExpander>
+                <toolkit:SettingsCard Description="Makes everything behind the window you're in a little darker. Keep it low, so you can still read the others." Header="Dim behind the focused window">
+                    <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE706;" /></toolkit:SettingsCard.HeaderIcon>
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpaceSm}">
+                        <Slider x:Name="DimSlider" Width="{StaticResource SettingsSliderWidth}" AutomationProperties.Name="Dimming" Maximum="50" Minimum="5" StepFrequency="5" ValueChanged="OnDimAmount" VerticalAlignment="Center" />
+                        <ToggleSwitch x:Name="DimToggle" AutomationProperties.Name="Dim behind the focused window" Toggled="OnDim" />
+                    </StackPanel>
+                </toolkit:SettingsCard>
+
                 <TextBlock Margin="{StaticResource SettingsGroupMargin}" Style="{StaticResource BodyStrongTextBlockStyle}" Text="Apps" />
-                <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Leave an app's windows out of Focus Window, Swap Window or Arrange Windows. A checked box means the app takes part." TextWrapping="Wrap" />
+                <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Leave an app's windows out of Focus Window, Swap Window or Arrange Windows, or without a border. A checked box means the app takes part." TextWrapping="Wrap" />
                 <StackPanel x:Name="AppsPanel" Spacing="{StaticResource SettingsCardSpacing}" />
                 <toolkit:SettingsCard Description="An app you add starts left out of all three; check the ones it should take part in." Header="Add an app">
                     <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE710;" /></toolkit:SettingsCard.HeaderIcon>

@@ -96,15 +96,25 @@ public sealed class WindowControl
                 return null;
             case WindowCommand.SendToDesktop when front is null || focused is null:
                 return Alert($"No window is in front to {command.Verb}.");
+            case WindowCommand.Pin { Scope: var scope }:
+                // A pin only changes what this app does, so an elevated window can be pinned too.
+                if (focused is not { } pinned) return front is null ? "No window is in front to pin." : $"{front.AppName} has no window to pin.";
+                TogglePin(pinned, scope);
+                return null;
         }
         if (front is null) return $"No window is in front to {command.Verb}.";
         if (front.Elevated) return Elevation.Message(front.AppName);
         if (front.Window is not { } window || System.Facts(window) is not { } facts) return $"{front.AppName} has no window to {command.Verb}.";
         if (facts.IsFullScreen)
             return new WindowFailure($"{front.AppName} is full screen. Leave full screen first.", Alerts: command is WindowCommand.SendToDesktop);
+        // A window pinned in place doesn't move or resize; it can still be minimized (spec v25).
+        if (command is WindowCommand.Fill or WindowCommand.Place or WindowCommand.Resize or WindowCommand.Move or WindowCommand.Swap or WindowCommand.Choose { Swaps: true }
+            && NotPinned(window, PinParts.Position) is { } inPlace)
+            return inPlace;
         switch (command)
         {
             case WindowCommand.SendToDesktop send:
+                if (NotPinned(window, PinParts.Space) is { } toDesktop) return toDesktop;
                 return SendToDesktop(window, front.AppName, send.Target, send.Follow);
             case WindowCommand.Choose { Window: var partner }:
                 // Swap from a list (spec v19): the focus history doesn't change.
@@ -112,6 +122,7 @@ public sealed class WindowControl
                 if (IsLeftOut(window, _settings().LeftOut(r => r.Swap)))
                     return new WindowFailure($"{front.AppName} is left out of Swap Window.", Alerts: true);
                 if (System.Facts(partner) is not { } other) return Alert("That window has closed.");
+                if (NotPinned(partner, PinParts.Position) is { } partnerPinned) return partnerPinned;
                 if (partner != window) Trade(window, facts.Frame, partner, other.Frame);
                 return null;
         }
@@ -316,6 +327,7 @@ public sealed class WindowControl
         if (target.Word == "recent")
         {
             if (Recent(scope, frame, window, r => r.Swap, CanTrade, anyDesktop: false) is not { } used) return Alert(target.Failure);
+            if (NotPinned(used.Window, PinParts.Position) is { } pinned) return pinned;
             Trade(window, frame, used.Window, used.Frame);
             return null;
         }
@@ -326,6 +338,7 @@ public sealed class WindowControl
             case SwapPick.None { Failure: var failure }:
                 return Alert(failure);
             case SwapPick.With { Index: var index }:
+                if (NotPinned(windows[index].Info.Window, PinParts.Position) is { } pinned) return pinned;
                 Trade(window, frame, windows[index].Info.Window, windows[index].Info.Frame);
                 break;
         }
@@ -459,23 +472,99 @@ public sealed class WindowControl
     /// Apps with `"arrange": false` are never counted or moved (spec v15); when the focused
     /// window is one of theirs, its display is still the one used, and the window in front
     /// there counts as focused. A dialog is left out the same way (spec v21).
-    private (Screen Screen, List<WindowInfo> Windows)? LayoutCandidates(WindowRef? focused)
+    /// Windows pinned in place (spec v25) aren't candidates either; when one covers a side
+    /// of the display, `Area` is the screen with its strip left out of the work area, and
+    /// `Steps` and `MinCell` count what's left. Undo Layout still keys on `Screen`.
+    private (Screen Screen, List<WindowInfo> Windows, Screen Area, StepCount Steps, StepCount MinCell)? LayoutCandidates(WindowRef? focused)
     {
-        var excluded = _settings().LeftOut(r => r.Arrange);
+        var settings = _settings();
+        var excluded = settings.LeftOut(r => r.Arrange);
         var screens = System.Screens();
-        var candidates = System.Focusable().Where(w => CanTrade(w) && !IsLeftOut(w.Window, excluded)).ToList();
+        var inPlace = PinnedInPlace();
+        var candidates = System.Focusable().Where(w => CanTrade(w) && !IsLeftOut(w.Window, excluded) && !inPlace.Contains(w.Window)).ToList();
         if (((focused is { } f ? System.Facts(f)?.Frame : null) ?? candidates.FirstOrDefault()?.Frame) is not { } anchor
             || WindowGeometry.ScreenFor(anchor, screens) is not { } screen)
             return null;
         var windows = candidates.Where(w => WindowGeometry.ScreenFor(w.Frame, screens) == screen).ToList();
-        return windows.Count == 0 ? null : (screen, windows);
+        if (windows.Count == 0) return null;
+        var steps = DisplaySteps.Steps(settings, screen);
+        var minCell = DisplaySteps.MinCell(settings, screen);
+        var pinnedHere = inPlace.Select(w => System.Facts(w)?.Frame).OfType<PixelRect>()
+            .Where(frame => WindowGeometry.ScreenFor(frame, screens) == screen).ToList();
+        var strip = EdgeStrip.Area(screen.Work, steps, pinnedHere);
+        if (strip.Area == screen.Work) return (screen, windows, screen, steps, minCell);
+        var left = EdgeStrip.StepsLeft(screen.Work, steps, strip.Area);
+        return (screen, windows, screen with { Work = strip.Area }, left,
+            new StepCount(Math.Min(minCell.Across, left.Across), Math.Min(minCell.Down, left.Down)));
     }
+
+    /// Pinned windows and what each is pinned to, in the order they were pinned (spec v25).
+    /// In memory only: a pin lasts as long as its window.
+    private readonly List<(WindowRef Window, PinParts Parts)> _pins = [];
+
+    /// What a window is pinned to; None for a window that isn't.
+    public PinParts PinPartsOf(WindowRef window) => _pins.FirstOrDefault(p => p.Window == window).Parts;
+
+    /// Every pinned window, in the order they were pinned, for the borders.
+    public IReadOnlyList<WindowRef> Pinned()
+    {
+        DropClosedPins();
+        return [.. _pins.Select(p => p.Window)];
+    }
+
+    private List<WindowRef> PinnedInPlace()
+    {
+        DropClosedPins();
+        return [.. _pins.Where(p => p.Parts.HasFlag(PinParts.Position)).Select(p => p.Window)];
+    }
+
+    private void DropClosedPins()
+    {
+        if (_pins.RemoveAll(p => System.Facts(p.Window) is null) > 0) _pinnedNow = [.. _pins.Select(p => p.Window)];
+    }
+
+    private volatile WindowRef[] _pinnedNow = [];
+
+    /// The pinned windows as of the last pin change, safe to read from any thread, for
+    /// the borders, which check each window themselves.
+    public IReadOnlyList<WindowRef> PinnedNow => _pinnedNow;
+
+    /// Pin Window (spec v25): a window with every part `scope` names loses them, otherwise
+    /// it gains them. A window keeps its place in the order it was first pinned, which the
+    /// edge strip goes by.
+    private void TogglePin(WindowRef window, string scope)
+    {
+        DropClosedPins();
+        var at = _pins.FindIndex(p => p.Window == window);
+        var parts = PinScope.Toggled(at < 0 ? PinParts.None : _pins[at].Parts, scope);
+        if (at >= 0)
+        {
+            if (parts == PinParts.None) _pins.RemoveAt(at);
+            else _pins[at] = (window, parts);
+        }
+        else if (parts != PinParts.None)
+        {
+            _pins.Add((window, parts));
+        }
+        _pinnedNow = [.. _pins.Select(p => p.Window)];
+        PinsChanged?.Invoke();
+    }
+
+    /// Raised when a pin goes on or off, so the borders can follow.
+    public event Action? PinsChanged;
+
+    public const string PinnedInPlaceMessage = "This window is pinned in place. Pin Window again to unpin it.";
+    public const string PinnedToDesktopMessage = "This window is pinned to its desktop. Pin Window again to unpin it.";
+
+    /// Fails, with the alert sound, for a window pinned to `part` (spec v25).
+    private WindowFailure? NotPinned(WindowRef window, PinParts part) =>
+        PinPartsOf(window).HasFlag(part) ? Alert(part == PinParts.Space ? PinnedToDesktopMessage : PinnedInPlaceMessage) : null;
 
     /// Arrange Windows (spec v8, v9): the focused window first, then front to back, each in
     /// the cell `ArrangeGrid` gives it, on the display's steps (spec v24).
     private WindowFailure? Arrange(ArrangeAction action, WindowRef? focused)
     {
-        if (LayoutCandidates(focused) is not var (screen, windows)) return "No window to arrange.";
+        if (LayoutCandidates(focused) is not var (screen, windows, area, steps, minCell)) return "No window to arrange.";
         if (windows.FindIndex(w => w.Window == focused) is var at and > 0)
         {
             var first = windows[at];
@@ -483,10 +572,10 @@ public sealed class WindowControl
             windows.Insert(0, first);
         }
         var settings = _settings();
-        var plan = ArrangeGrid.Plan(action, DisplaySteps.Steps(settings, screen), DisplaySteps.MinCell(settings, screen), screen.Work,
+        var plan = ArrangeGrid.Plan(action, steps, minCell, area.Work,
             [.. windows.Select(w => w.Frame)], screen.Pixels(WindowGeometry.TolerancePoints),
             [.. windows.Select(w => DisplaySteps.Minimum(settings, System.App(w.Window), screen))]);
-        Apply([.. plan.Select(p => (windows[p.Window], p.Cell.Rect(screen.Work)))], screen);
+        Apply([.. plan.Select(p => (windows[p.Window], p.Cell.Rect(area.Work)))], screen, area);
         return null;
     }
 
@@ -494,25 +583,26 @@ public sealed class WindowControl
     /// the columns and rows `TidyLayout` finds. Floating windows stay. Focus doesn't change.
     private WindowFailure? Tidy(WindowRef? focused)
     {
-        if (LayoutCandidates(focused) is not var (screen, windows)) return "No window to tidy.";
+        if (LayoutCandidates(focused) is not var (screen, windows, area, steps, minCell)) return "No window to tidy.";
         var settings = _settings();
-        var plan = TidyLayout.Tidy(screen.Work, DisplaySteps.Steps(settings, screen), [.. windows.Select(w => w.Frame)],
-            [.. windows.Select(w => DisplaySteps.Minimum(settings, System.App(w.Window), screen))], DisplaySteps.MinCell(settings, screen));
+        var plan = TidyLayout.Tidy(area.Work, steps, [.. windows.Select(w => w.Frame)],
+            [.. windows.Select(w => DisplaySteps.Minimum(settings, System.App(w.Window), screen))], minCell);
         var floating = plan.Floating.ToHashSet();
-        Apply([.. Enumerable.Range(0, windows.Count).Where(i => !floating.Contains(i)).Select(i => (windows[i], plan.Frames[i]))], screen);
+        Apply([.. Enumerable.Range(0, windows.Count).Where(i => !floating.Contains(i)).Select(i => (windows[i], plan.Frames[i]))], screen, area);
         return null;
     }
 
     /// Puts each window in its frame, with the gap, and keeps what moved for Undo Layout.
     /// A window already there stays untouched, so the action can be repeated, and a
-    /// layout that moved nothing keeps the undo there was.
-    private void Apply(IReadOnlyList<(WindowInfo Window, PixelRect Frame)> moves, Screen screen)
+    /// layout that moved nothing keeps the undo there was. `area` is the screen the
+    /// layout used, which a pinned window's strip can make smaller (spec v25).
+    private void Apply(IReadOnlyList<(WindowInfo Window, PixelRect Frame)> moves, Screen screen, Screen area)
     {
         var moved = new List<LayoutUndo.Item>();
         foreach (var (window, frame) in moves)
         {
-            if (WindowGeometry.Matches(window.Frame, WindowGeometry.WithGap(frame, screen, Gap), screen)) continue;
-            Place(window.Window, frame, screen);
+            if (WindowGeometry.Matches(window.Frame, WindowGeometry.WithGap(frame, area, Gap), area)) continue;
+            Place(window.Window, frame, area);
             moved.Add(new LayoutUndo.Item(window.Window, System.Facts(window.Window)?.Frame ?? frame, window.Frame));
         }
         if (moved.Count > 0) _undo[screen.Bounds] = new LayoutUndo(moved);
@@ -528,10 +618,12 @@ public sealed class WindowControl
         var screen = (anchor is { } a ? WindowGeometry.ScreenFor(a, screens) : null) ?? screens.FirstOrDefault();
         if (screen is null || !_undo.TryGetValue(screen.Bounds, out var undo)) return Alert(NothingToUndo);
         var here = System.Focusable().Select(w => w.Window).ToHashSet();
+        var inPlace = PinnedInPlace();
         var items = new List<LayoutUndo.Item>();
         foreach (var item in undo.Items)
         {
-            if (!here.Contains(item.Window) || System.Facts(item.Window)?.Frame is not { } now || !WindowGeometry.Matches(now, item.Expected, screen))
+            // A window pinned in place since stays where it is, and drops out (spec v25).
+            if (!here.Contains(item.Window) || inPlace.Contains(item.Window) || System.Facts(item.Window)?.Frame is not { } now || !WindowGeometry.Matches(now, item.Expected, screen))
                 continue;
             System.SetFrame(item.Window, item.Other);
             items.Add(new LayoutUndo.Item(item.Window, System.Facts(item.Window)?.Frame ?? item.Other, item.Expected));

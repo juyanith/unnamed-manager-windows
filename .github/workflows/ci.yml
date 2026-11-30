@@ -57,6 +57,13 @@ jobs:
           }
           exit $LASTEXITCODE
 
+      # A crash (0xC000027B) logs no managed exception: the Application log names the module and the error.
+      - name: Crash details
+        if: failure()
+        run: |
+          Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 1, 2; StartTime = (Get-Date).AddMinutes(-30) } -MaxEvents 10 -ErrorAction SilentlyContinue |
+            ForEach-Object { "---- $($_.TimeCreated) $($_.ProviderName) $($_.Id)"; $_.Message }
+
       # The WPF app links the app's files with no WinUI: a shared file that picks up WinUI
       # breaks this build. --check starts it on a %TEMP% config and exits 0 when it works.
       - name: WPF app

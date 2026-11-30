@@ -25,6 +25,8 @@ public static class ActionGlyphs
     public const string TaskView = "\uE7C4";
     /// Grid view for Tidy Windows, Undo for Undo Layout (spec v24).
     public const string Tidy = "\uF0E2", Undo = "\uE7A7";
+    /// Pin for Pin Window (spec v25).
+    public const string Pin = "\uE718";
 
     public static string? For(ConfigAction? action) => action switch
     {
@@ -41,6 +43,7 @@ public static class ActionGlyphs
         ArrangeAction => Tiles,
         TidyAction => Tidy,
         UndoLayoutAction => Undo,
+        PinAction => Pin,
         FocusAction { Target: var t } => t.Word switch
         {
             "left" => Left,
