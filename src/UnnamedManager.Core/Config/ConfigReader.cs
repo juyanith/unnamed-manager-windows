@@ -75,7 +75,7 @@ public sealed class ConfigReader(ActionRegistry registry)
         var o = new ObjectReader(e, "windows", null);
         o.OtherPlatform("quitOnClose", "Quit on close is for the Mac only, since Windows apps quit when their last window closes");
         o.OtherPlatform("quitOnCloseDelayMs", "Quit on close is for the Mac only, since Windows apps quit when their last window closes");
-        o.Allow("gap", "minCell", "displays", "maxColumns", "maxRows", "minVisible", "rowTolerance", "tieTolerance", "apps");
+        o.Allow("gap", "minCell", "displays", "maxColumns", "maxRows", "minVisible", "rowTolerance", "tieTolerance", "apps", "border", "dim");
         var d = new WindowSettings();
         return new WindowSettings
         {
@@ -88,7 +88,19 @@ public sealed class ConfigReader(ActionRegistry registry)
             RowTolerance = o.Number("rowTolerance") ?? d.RowTolerance,
             TieTolerance = o.Number("tieTolerance") ?? d.TieTolerance,
             Apps = o.Object("apps") is { } apps ? [.. apps.EnumerateObject().Select(ReadAppRules)] : [],
+            Border = o.Object("border") is { } border ? ReadBorder(border) : d.Border,
+            Dim = o.Number("dim") ?? d.Dim,
         };
+    }
+
+    /// `windows.border` (spec v25, v26). The validator checks the colors, the place and the distances.
+    private static BorderSettings ReadBorder(JsonElement e)
+    {
+        var o = new ObjectReader(e, "windows.border", null);
+        o.Allow("width", "radius", "focused", "pinned", "place");
+        var d = new BorderSettings();
+        return new BorderSettings(o.Number("width") ?? d.Width, o.Number("radius") ?? d.Radius, o.String("focused"), o.String("pinned"),
+            o.String("place") ?? d.Place);
     }
 
     /// One app's rules in `windows.apps` (spec v15), each true when it's left out.
@@ -96,9 +108,9 @@ public sealed class ConfigReader(ActionRegistry registry)
     {
         var o = new ObjectReader(app.Value, $"“{app.Name}” in windows.apps", null);
         o.OtherPlatform("quit", "The quit rule is for Quit on close, which is for the Mac only");
-        o.Allow("focus", "swap", "arrange", "minWidth", "minHeight");
+        o.Allow("focus", "swap", "arrange", "minWidth", "minHeight", "border");
         return KeyValuePair.Create(app.Name, new AppRules(o.Bool("focus") ?? true, o.Bool("swap") ?? true, o.Bool("arrange") ?? true,
-            o.Number("minWidth") ?? 0, o.Number("minHeight") ?? 0));
+            o.Number("minWidth") ?? 0, o.Number("minHeight") ?? 0, o.Bool("border") ?? true));
     }
 
     /// One display's settings in `windows.displays` (spec v24). The validator checks the key.

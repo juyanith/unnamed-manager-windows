@@ -127,6 +127,11 @@ public static class ActionForms
             new("_target", "Go to", FieldKind.Choice, "The desktop to the left or right of the window's own, or one by number in Task View's order. You go there with the window.", [.. Sides, new("number", "Desktop number")], "right") { Required = true },
             new("_number", "Number", FieldKind.Number, Default: "2") { Min = 1, Max = 99, Step = 1, ShowWhen = ("_target", ["number"]) },
         ],
+        "window.pin" =>
+        [
+            new("pin", "Pin to", FieldKind.Choice, "Pins the window you're in, or unpins it when it's already pinned. A window pinned to its desktop can't be sent to another one. A window pinned in place isn't moved by Tidy Windows, Arrange Windows or other window actions; when it covers a side of the display, they lay out the rest. Pins last until the window closes.",
+                [.. PinScope.Values.Select(v => new FieldChoice(v, PinScope.Label(v)))], PinScope.Both),
+        ],
         "window.focus" => TargetFields("Focus on", FocusHelp),
         "window.swap" => TargetFields("Swap with", SwapHelp),
         "window.arrange" =>

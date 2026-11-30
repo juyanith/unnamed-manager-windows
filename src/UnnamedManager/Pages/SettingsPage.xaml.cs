@@ -34,6 +34,9 @@ public sealed partial class SettingsPage : Page
     /// How far down the Windows group starts, for the `settings-windows` snapshot.
     public double WindowsOffset => WindowsHeader.TransformToVisual(this).TransformPoint(default).Y - Space.Xxl;
 
+    /// How far down Borders and dimming starts, for the `settings-borders` snapshot.
+    public double BordersOffset => BordersHeader.TransformToVisual(this).TransformPoint(default).Y - Space.Xxl;
+
     /// "cancel" or "back" while a key button records.
     public string? Recording { get; private set; }
 
@@ -56,6 +59,7 @@ public sealed partial class SettingsPage : Page
         MinVisibleBox.Value = c.Windows.MinVisible;
         RowToleranceBox.Value = c.Windows.RowTolerance;
         TieToleranceBox.Value = c.Windows.TieTolerance;
+        ShowBorders(c.Windows);
         ShowApps(c.Windows.Apps);
         CancelKeyButton.Content = Recording == "cancel" ? "Press a key…" : c.Runtime.CancelKey;
         BackToggle.IsOn = c.Runtime.BackKey.Length > 0;
@@ -67,8 +71,13 @@ public sealed partial class SettingsPage : Page
         Problem.Message = string.Join(" ", errors.Select(e => e.Message));
         ShowStartup();
         foreach (var control in new Control[] { ThemeBox, PositionBox, ShowHudToggle, DelayBox, TimeoutBox, FlashToggle, BellToggle, GapBox, CellAcrossBox, CellDownBox,
-            MinVisibleBox, RowToleranceBox, TieToleranceBox, ChooseAppButton, BrowseAppButton, CancelKeyButton, BackToggle })
+            MinVisibleBox, RowToleranceBox, TieToleranceBox, ChooseAppButton, BrowseAppButton, CancelKeyButton, BackToggle, BordersToggle, DimToggle })
             control.IsEnabled = App.CanEdit;
+        var bordersOn = App.CanEdit && c.Windows.Border.IsOn;
+        foreach (var control in new Control[] { BorderWidthBox, BorderRadiusBox, BorderPlaceBox, UseAccentBox, PinnedColorButton })
+            control.IsEnabled = bordersOn;
+        FocusedColorButton.IsEnabled = bordersOn && c.Windows.Border.Focused is not null;
+        DimSlider.IsEnabled = App.CanEdit && c.Windows.Dim > 0;
         _showing = false;
     }
 
@@ -127,6 +136,85 @@ public sealed partial class SettingsPage : Page
     private void OnTieTolerance(NumberBox sender, NumberBoxValueChangedEventArgs args) =>
         Change("Change equally near within", c => c.WithWindows(w => w with { TieTolerance = SettingsValues.Distance(args.NewValue) }));
 
+    // Borders and dimming (spec v25, v26).
+
+    /// The width Show borders turns on with, and the dimming Dim behind the focused window does.
+    private const double StartWidth = 4, StartDim = 0.1;
+
+    private void ShowBorders(Core.Config.WindowSettings windows)
+    {
+        var border = windows.Border;
+        BordersToggle.IsOn = border.IsOn;
+        BorderWidthBox.Value = border.IsOn ? border.Width : StartWidth;
+        BorderRadiusBox.Value = border.Radius;
+        Select(BorderPlaceBox, border.Place);
+        UseAccentBox.IsChecked = border.Focused is null;
+        var focused = ColorOf(border.Focused) ?? AccentColor();
+        var pinned = ColorOf(border.Pinned) ?? ColorOf(BorderSettings.StandardPinned)!.Value;
+        FocusedSwatch.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(focused);
+        PinnedSwatch.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(pinned);
+        FocusedPicker.Color = focused;
+        PinnedPicker.Color = pinned;
+        DimToggle.IsOn = windows.Dim > 0;
+        DimSlider.Value = Math.Round((windows.Dim > 0 ? windows.Dim : StartDim) * 100);
+    }
+
+    private static Windows.UI.Color? ColorOf(string? hex) =>
+        BorderSettings.Components(hex) is { } c ? Windows.UI.Color.FromArgb(c.A, c.R, c.G, c.B) : null;
+
+    private static Windows.UI.Color AccentColor()
+    {
+        var argb = Actions.BorderOverlay.Accent();
+        return Windows.UI.Color.FromArgb((byte)(argb >> 24), (byte)(argb >> 16), (byte)(argb >> 8), (byte)argb);
+    }
+
+    private static string Hex(Windows.UI.Color c) => BorderSettings.Hex(c.R, c.G, c.B, c.A);
+
+    private void ChangeBorder(string name, Func<BorderSettings, BorderSettings> edit) =>
+        Change(name, c => c.WithWindows(w => w with { Border = edit(w.Border) }));
+
+    private void OnBorders(object sender, RoutedEventArgs e) =>
+        ChangeBorder(BordersToggle.IsOn ? "Show borders" : "Hide borders", b => b with { Width = BordersToggle.IsOn ? StartWidth : 0 });
+
+    private void OnBorderWidth(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        if (Editor.Draft.Windows.Border.IsOn) ChangeBorder("Change border width", b => b with { Width = Math.Max(1, SettingsValues.Distance(args.NewValue)) });
+    }
+
+    private void OnBorderRadius(NumberBox sender, NumberBoxValueChangedEventArgs args) =>
+        ChangeBorder("Change corner radius", b => b with { Radius = SettingsValues.Distance(args.NewValue) });
+
+    private void OnBorderPlace(object sender, SelectionChangedEventArgs e)
+    {
+        if (SelectedTag(BorderPlaceBox) is { } place) ChangeBorder("Change border place", b => b with { Place = place });
+    }
+
+    private void OnUseAccent(object sender, RoutedEventArgs e) =>
+        ChangeBorder(UseAccentBox.IsChecked == true ? "Use accent color" : "Choose focused color",
+            b => b with { Focused = UseAccentBox.IsChecked == true ? null : Hex(AccentColor()) });
+
+    private void OnFocusedColorClosed(object? sender, object e) => SetBorderColor("focused", FocusedPicker.Color);
+
+    private void OnPinnedColorClosed(object? sender, object e) => SetBorderColor("pinned", PinnedPicker.Color);
+
+    /// Saves a ring's color as hex, with opacity only when it isn't solid. The self-test calls it too.
+    public void SetBorderColor(string which, Windows.UI.Color color)
+    {
+        var hex = Hex(color);
+        var border = Editor.Draft.Windows.Border;
+        if ((which == "focused" ? border.Focused ?? Hex(AccentColor()) : border.Pinned ?? BorderSettings.StandardPinned) == hex) return;
+        ChangeBorder(which == "focused" ? "Change focused color" : "Change pinned color",
+            b => which == "focused" ? b with { Focused = hex } : b with { Pinned = hex });
+    }
+
+    private void OnDim(object sender, RoutedEventArgs e) =>
+        Change(DimToggle.IsOn ? "Dim behind the focused window" : "Turn off dimming", c => c.WithWindows(w => w with { Dim = DimToggle.IsOn ? StartDim : 0 }));
+
+    private void OnDimAmount(object sender, Microsoft.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs e)
+    {
+        if (Editor.Draft.Windows.Dim > 0) Change("Change dimming", c => c.WithWindows(w => w with { Dim = Math.Clamp(Math.Round(e.NewValue) / 100, 0.05, 1) }));
+    }
+
     // Apps (spec v15): a card per app in windows.apps, with a box for each window action.
 
     private string? _shownApps;
@@ -170,6 +258,7 @@ public sealed partial class SettingsPage : Page
         row.Children.Add(Box("Focus", rules.Focus, (r, v) => r with { Focus = v }));
         row.Children.Add(Box("Swap", rules.Swap, (r, v) => r with { Swap = v }));
         row.Children.Add(Box("Arrange", rules.Arrange, (r, v) => r with { Arrange = v }));
+        row.Children.Add(Box("Border", rules.Border, (r, v) => r with { Border = v }));
         row.Children.Add(remove);
         card.Content = row;
         return card;
@@ -198,6 +287,7 @@ public sealed partial class SettingsPage : Page
             {
                 "Focus" => current with { Focus = on },
                 "Swap" => current with { Swap = on },
+                "Border" => current with { Border = on },
                 _ => current with { Arrange = on },
             }));
         }

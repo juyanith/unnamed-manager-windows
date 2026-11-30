@@ -121,6 +121,8 @@ public partial class App : Application
         Tray.Selected += () => MainWindow.Open("bindings");
         Tray.ShowMenuRequested += () => OpenTrayMenuAtCursor(keyboard: true);
         Tray.Add();
+        // Borders and dimming draw on the real screen, so snapshots and the self-test leave them off.
+        if (!agent) Actions.ActionRunner.StartBorders();
         Config.Changed += OnConfigChanged;
         // Snapshots need no keys.
         if (!Snapshot.Requested && Prefs.Current.Enabled && Config.Current is { } loaded) Keys.Start(_started = loaded);

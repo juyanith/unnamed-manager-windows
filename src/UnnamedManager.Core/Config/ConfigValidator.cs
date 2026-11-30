@@ -137,6 +137,16 @@ public static partial class ConfigValidator
         foreach (var (app, rules) in config.Windows.Apps)
             if (rules.MinWidth < 0 || rules.MinHeight < 0)
                 Error(Rule.NegativeWindowDistance, $"The smallest size of “{app}” in windows.apps can't be negative.");
+        var border = config.Windows.Border;
+        foreach (var (name, value) in new[] { ("width", border.Width), ("radius", border.Radius) })
+            if (value < 0) Error(Rule.NegativeWindowDistance, $"The border's {name} in windows.border can't be negative.");
+        foreach (var (name, value) in new[] { ("focused", border.Focused), ("pinned", border.Pinned) })
+            if (value is not null && BorderSettings.Components(value) is null)
+                Error(Rule.BadColor, $"The {name} color “{value}” in windows.border isn't a color. Use # and six or eight hex digits, such as “#FF9500”.");
+        if (!BorderSettings.Places.Contains(border.Place))
+            Error(Rule.BadBorderValue, $"The place “{border.Place}” in windows.border isn't one the app knows. Use below or above.");
+        if (config.Windows.Dim is < 0 or > 1 || double.IsNaN(config.Windows.Dim))
+            Error(Rule.BadDim, $"windows.dim is {config.Windows.Dim}. Use a number from 0, off, to 1.");
         if (config.Windows.Apps.Any(a => string.IsNullOrWhiteSpace(a.Key)))
             Error(Rule.BadAppId, "windows.apps has a blank app. Use an exe such as “Code.exe”, or an AppUserModelID.");
 

@@ -38,6 +38,8 @@ public static partial class SelfTest
             ("app switcher", CheckSwitcherAsync),
             ("dialogs", CheckDialogsAsync),
             ("layout", CheckLayoutAsync),
+            ("pins", CheckPinsAsync),
+            ("borders", CheckBordersAsync),
             ("focus arrival", CheckFocusArrivalAsync),
             ("entry icons", CheckEntryIconsAsync),
             ("big Home", CheckBigHomeAsync),

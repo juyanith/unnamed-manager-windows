@@ -107,6 +107,8 @@ public partial class App : Application
         Tray.Selected += () => OpenTrayMenuAtCursor(keyboard: false);
         Tray.ShowMenuRequested += () => OpenTrayMenuAtCursor(keyboard: true);
         Tray.Add();
+        // Borders and dimming draw on the real screen, so the self-test and --check leave them off.
+        if (!agent) Actions.ActionRunner.StartBorders();
         Config.Changed += OnConfigChanged;
         if (Prefs.Current.Enabled && Config.Current is { } loaded) Keys.Start(_started = loaded);
         // S-060: the Guide's icons load now, so opening it never waits on one.

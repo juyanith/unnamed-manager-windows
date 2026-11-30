@@ -212,6 +212,99 @@ public static partial class SelfTest
         App.Guide.Hide();
     }
 
+    /// S-117 (spec v25): Pin Window through ActionRunner on fake windows, as a binding runs
+    /// it: what a pin stops, the toggle, and the edge strip in Tidy Windows and Undo Layout.
+    private static async Task CheckPinsAsync()
+    {
+        var saved = ActionRunner.Windows;
+        var fake = new FakeWindowSystem { DesktopCount = 2 };
+        var settings = new WindowSettings { Gap = 0 };
+        var control = new WindowControl(fake, () => settings);
+        ActionRunner.Windows = control;
+        static Task<string?> Run(ConfigAction action) => ActionRunner.PerformAsync(ActionRegistry.Standard.Family(action.Type)!.Plan(action, PlanContext.Current)!);
+        try
+        {
+            fake.Add(2, new(1000, 20, 900, 1000));
+            fake.Add(3, new(400, 40, 700, 900));
+            fake.Add(1, new(0, 0, 300, 1032));
+            var pinned = await Run(BuiltInActions.Action("window-pin-position")!);
+            var placed = await Run(new PlaceAction("rightHalf", null));
+            Check("a window pinned in place doesn't move for Place Window, and says so",
+                pinned is null && placed == WindowControl.PinnedInPlaceMessage && fake.Windows[1].Frame == new PixelRect(0, 0, 300, 1032), $"{pinned} {placed}");
+            var tidied = await Run(new TidyAction());
+            Check("Tidy Windows leaves the pinned window where it is and lays out the others beside its strip, which ends on a step",
+                tidied is null && fake.Windows[1].Frame == new PixelRect(0, 0, 300, 1032)
+                && fake.Windows[3].Frame == new PixelRect(320, 0, 800, 1032) && fake.Windows[2].Frame == new PixelRect(1120, 0, 800, 1032),
+                $"{tidied} {fake.Windows[3].Frame} {fake.Windows[2].Frame}");
+            fake.Click(3);
+            Check("Swap Window doesn't trade places with a pinned window", await Run(new SwapAction("left")) == WindowControl.PinnedInPlaceMessage);
+            fake.Click(1);
+            await Run(new PinAction("position"));
+            var sentPinned = await Run(BuiltInActions.Action("window-pin-space")!);
+            var sent = await Run(new SpaceSendAction(SpaceTarget.Of("right")));
+            Check("Pin Window with position takes off the place only, and a window pinned to its desktop isn't sent",
+                sentPinned is null && control.PinPartsOf(new WindowRef(1)) == PinParts.Space && sent == WindowControl.PinnedToDesktopMessage
+                && fake.Windows[1].Desktop == 0, $"{control.PinPartsOf(new WindowRef(1))} {sent}");
+            await Run(new PinAction("space"));
+            fake.Click(2);
+            await Run(new UndoLayoutAction());
+            Check("with no pins, Undo Layout puts back the windows Tidy Windows moved", fake.Windows[2].Frame == new PixelRect(1000, 20, 900, 1000), $"{fake.Windows[2].Frame}");
+        }
+        finally
+        {
+            ActionRunner.Windows = saved;
+        }
+    }
+
+    /// S-118, S-119 (spec v25, v26): a ring around a window of the test's own, directly below
+    /// it or above it, and the dimming below the ring, through the real overlay.
+    private static async Task CheckBordersAsync()
+    {
+        var window = Create("Unnamed Manager test window", 0, TestWindowStyle.Captioned);
+        var settings = new WindowSettings { Border = new BorderSettings(Width: 4, Focused: "#FF000080"), Dim = 0.1 };
+        using var overlay = new BorderOverlay(() => settings, () => [], () => window);
+        try
+        {
+            await Task.Delay(500);
+            var now = overlay.Now;
+            var ring = now.FocusRing;
+            UI.Win32.GetWindowRect(ring, out var r);
+            var scale = UI.Win32.GetDpiForWindow(window) / 96.0;
+            var width = (int)Math.Round(4 * scale, MidpointRounding.AwayFromZero);
+            var frame = now.FocusFrame ?? default;
+            Check("a ring shows around the focused window, sticking out the width past its edges, in the color from the file",
+                now.FocusShows && r.Left == frame.X - width && r.Right == frame.Right + width && r.Top == frame.Y - width && now.FocusColor == 0x80FF0000,
+                $"{now} ring {r.Left},{r.Top},{r.Right},{r.Bottom}");
+            Check("the ring is directly below its window, and the dimming directly below the ring, one layer for each display",
+                GetWindow(window, GW_HWNDNEXT) == ring && now.Dimmers == Screens().Count && ClassName(GetWindow(ring, GW_HWNDNEXT)) == "UnnamedManagerDim",
+                $"{ClassName(GetWindow(window, GW_HWNDNEXT))} {now.Dimmers}");
+            settings = settings with { Border = settings.Border with { Place = BorderSettings.Above } };
+            await Task.Delay(300);
+            Check("with place above, the ring is directly above its window", GetWindow(window, GW_HWNDPREV) == ring,
+                ClassName(GetWindow(window, GW_HWNDPREV)));
+            settings = settings with { Border = new BorderSettings(), Dim = 0 };
+            await Task.Delay(300);
+            Check("nothing shows while borders and dimming are both off",
+                !UI.Win32.IsWindowVisible(ring) && overlay.Now is { FocusShows: false, Dimmers: 0 }, $"{overlay.Now}");
+        }
+        finally
+        {
+            DestroyWindow(window);
+        }
+    }
+
+    private static IReadOnlyList<Screen> Screens() => new Win32WindowSystem().Screens();
+
+    private static string ClassName(nint hwnd)
+    {
+        var buffer = new char[64];
+        return new string(buffer, 0, GetClassNameW(hwnd, buffer, 64));
+    }
+
+    private const uint GW_HWNDNEXT = 2, GW_HWNDPREV = 3;
+    [LibraryImport("user32.dll")] private static partial nint GetWindow(nint hwnd, uint cmd);
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)] private static partial int GetClassNameW(nint hwnd, [Out] char[] name, int max);
+
     /// S-100, S-101: an empty list's row, and More's.
     private static async Task CheckListRowsAsync()
     {

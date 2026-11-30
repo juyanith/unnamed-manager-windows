@@ -19,6 +19,9 @@
     <!-- Settings: 4 epx between cards, as in Windows Settings; a group header sits 32 above and 8 above its first card. -->
     <x:Double x:Key="SettingsCardSpacing">4</x:Double>
     <x:Double x:Key="SettingsNumberWidth">120</x:Double>
+    <!-- Borders and dimming: the Dimming slider, and the color swatch in a border color button. -->
+    <x:Double x:Key="SettingsSliderWidth">160</x:Double>
+    <x:Double x:Key="SwatchSize">20</x:Double>
     <Thickness x:Key="SettingsGroupMargin">0,28,0,4</Thickness>
     <!-- The version line under Help's links, lined up with the link text. -->
     <Thickness x:Key="HelpVersionMargin">12,0,0,0</Thickness>
