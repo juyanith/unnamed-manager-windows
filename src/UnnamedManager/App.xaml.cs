@@ -50,7 +50,20 @@ public partial class App : Application
     {
         InitializeComponent();
         UnhandledException += (_, e) => AgentLog.Line($"CRASH {e.Exception}");
+        // On a CI runner, an exception thrown in a dispatcher callback ends the app in CoreMessagingXP
+        // with no managed trace, so every exception is logged as it's thrown.
+        if (Environment.GetEnvironmentVariable("APP_CI") == "1")
+            AppDomain.CurrentDomain.FirstChanceException += (_, e) =>
+            {
+                if (_logging) return;
+                _logging = true;
+                try { AgentLog.Line($"THROWN {e.Exception.GetType().Name}: {e.Exception.Message}\n{Environment.StackTrace}"); }
+                catch (Exception) { }
+                finally { _logging = false; }
+            };
     }
+
+    [ThreadStatic] private static bool _logging;
 
     /// Names this copy, so a second start finds it: per user session, and per test config.
     public static string InstanceKey => AppPaths.IsOverridden
