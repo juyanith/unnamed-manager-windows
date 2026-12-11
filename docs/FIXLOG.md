@@ -2,6 +2,13 @@
 
 Bugs worth remembering, newest first. Each ends with the rule that prevents it.
 
+## An unknown key every 2 seconds while using the mouse (S-055)
+
+- Symptom: apps and key-history tools saw an unknown key (VK E8) about every 2 seconds, with no key pressed. The Mac app, which has no probe, never did.
+- Cause: `GetLastInputInfo` counts the mouse, so mouse use with no typing made the hook's watchdog send its test key at every check. The test key was the mask key, marked as the app's own, and the hook let it through to the app in front.
+- Fix: the test key has its own marker (`ProbeMarker`), and the hook takes it: it still counts as a hook call, but no app sees it. The mask key still passes, as it must. Both self-tests check it.
+- Rule: a key the app injects only for itself stops at its own hook.
+
 ## The WPF Guide never spoke to Narrator (S-099)
 
 - Symptom: with Narrator on, the WPF Guide announced nothing: no menu, highlight, Home, failure or Cancelled.

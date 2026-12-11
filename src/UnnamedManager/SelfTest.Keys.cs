@@ -37,6 +37,10 @@ public static partial class SelfTest
         AgentLog.Line($"HOOK timing: average {times.Average():0.0000} ms, 99th percentile {times[989]:0.0000} ms, slowest {times[^1]:0.000} ms");
         Check("events marked as the app's own pass through",
             !hook.Decide(new KeyboardHook.KBDLLHOOKSTRUCT { vkCode = 0x87, scanCode = 0x76, dwExtraInfo = KeyboardHook.Marker }));
+        Check("the watchdog's test key stops at the hook, so no app sees an unknown key",
+            hook.Decide(new KeyboardHook.KBDLLHOOKSTRUCT { vkCode = KeyboardHook.MaskKey, dwExtraInfo = KeyboardHook.ProbeMarker })
+            && hook.Decide(new KeyboardHook.KBDLLHOOKSTRUCT { vkCode = KeyboardHook.MaskKey, flags = KeyboardHook.LLKHF_UP, dwExtraInfo = KeyboardHook.ProbeMarker })
+            && !hook.Decide(new KeyboardHook.KBDLLHOOKSTRUCT { vkCode = KeyboardHook.MaskKey, dwExtraInfo = KeyboardHook.Marker }));
 
         var test = ConfigLoader.Load("""
             { "version": 1, "entries": [

@@ -11,8 +11,8 @@ public enum WatchStep
 /// Decides when the keyboard hook was lost (S-055). Windows removes a low-level hook
 /// without telling the app, for example after its callback ran past the system's
 /// timeout. `GetLastInputInfo` says input happened, but counts the mouse too, so input
-/// with no hook call only raises a doubt: the app then sends a marked key (the mask key)
-/// and the hook is lost when that doesn't arrive.
+/// with no hook call only raises a doubt: the app then sends a test key that its hook
+/// takes, so no app sees it, and the hook is lost when that doesn't arrive.
 public sealed class HookWatchdog
 {
     /// A callback slower than this is logged.
