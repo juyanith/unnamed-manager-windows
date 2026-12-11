@@ -7,8 +7,8 @@ namespace UnnamedManager.Keyboard;
 /// Keeps the hook working (S-055). A message-only window on a thread of its own gets:
 /// - resume from sleep and session unlock, after which Windows may have dropped the hook;
 /// - a timer that runs the watchdog every two seconds: when `GetLastInputInfo` saw input
-///   but the hook saw none, it sends the mask key, marked as the app's own, and installs
-///   the hook again if that doesn't arrive within 250 ms.
+///   but the hook saw none (often just the mouse), it sends a test key the hook takes, so
+///   no app sees it, and installs the hook again if that doesn't arrive within 250 ms.
 /// It asks the hook's thread to install the hook again with a thread message. Each time
 /// is logged, and so is each callback slower than 50 ms. (Raw input would see keys
 /// without a probe, but registering it, on any thread, stopped the hook seeing them.)
@@ -134,7 +134,7 @@ public sealed partial class KeyboardHook
         _seenInput = input;
         if (_watchdog.Check(inputSince, Interlocked.Exchange(ref _hookCalls, 0)) != WatchStep.Probe) return;
         _probeCalls = Calls;
-        SendMaskKey();
+        SendProbeKey();
         // The probe is input too; the next check mustn't count it.
         _seenInput = LastInput();
         SetTimer(_window, ProbeTimer, ProbeMs, 0);

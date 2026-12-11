@@ -13,6 +13,10 @@ public sealed partial class KeyboardHook : IDisposable
     /// dwExtraInfo on every event the app injects, so the hook lets them pass.
     public const nuint Marker = 0x554E4D47; // "UNMG"
 
+    /// dwExtraInfo on the watchdog's test key (S-055). The hook takes it, so it counts as a
+    /// hook call but never reaches the app in front, which would see an unknown key.
+    public const nuint ProbeMarker = 0x554E4D50; // "UNMP"
+
     /// An unassigned virtual key. Pressed while Win or Alt is held, it keeps
     /// their key-up from opening Start, the Office hub or a menu bar.
     public const ushort MaskKey = 0xE8;
@@ -96,6 +100,7 @@ public sealed partial class KeyboardHook : IDisposable
     /// The whole of the callback's work. Public so the self-test can time it.
     public bool Decide(KBDLLHOOKSTRUCT info)
     {
+        if (info.dwExtraInfo == ProbeMarker) return true;
         var raw = new RawKey((int)info.vkCode, (int)info.scanCode, (info.flags & LLKHF_EXTENDED) != 0,
             (info.flags & LLKHF_UP) != 0, info.dwExtraInfo == Marker);
         var decision = _tracker.Process(raw);
@@ -108,12 +113,17 @@ public sealed partial class KeyboardHook : IDisposable
 
     /// Presses and lets go of the masking key, marked as the app's own. Also used
     /// before taking the foreground: the latest input then counts as the app's.
-    public static void SendMaskKey()
+    public static void SendMaskKey() => SendTap(MaskKey, Marker);
+
+    /// The watchdog's test key: the mask key, marked so the hook takes it.
+    public static void SendProbeKey() => SendTap(MaskKey, ProbeMarker);
+
+    private static void SendTap(ushort vk, nuint marker)
     {
         Span<INPUT> inputs =
         [
-            new() { type = INPUT_KEYBOARD, ki = new KEYBDINPUT { wVk = MaskKey, dwExtraInfo = Marker } },
-            new() { type = INPUT_KEYBOARD, ki = new KEYBDINPUT { wVk = MaskKey, dwFlags = KEYEVENTF_KEYUP, dwExtraInfo = Marker } },
+            new() { type = INPUT_KEYBOARD, ki = new KEYBDINPUT { wVk = vk, dwExtraInfo = marker } },
+            new() { type = INPUT_KEYBOARD, ki = new KEYBDINPUT { wVk = vk, dwFlags = KEYEVENTF_KEYUP, dwExtraInfo = marker } },
         ];
         SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
     }

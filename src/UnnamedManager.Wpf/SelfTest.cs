@@ -24,6 +24,9 @@ public static partial class SelfTest
         Check("with no file, the app writes the starter config and loads it",
             App.Config.CreatedStarter && App.Config.Current is not null && App.Config.Errors.Count == 0);
         Check("the keyboard hook is installed", App.Keys.IsCapturing);
+        Check("the watchdog's test key stops at the hook, so no app sees an unknown key",
+            App.Keys.Hook!.Decide(new KeyboardHook.KBDLLHOOKSTRUCT { vkCode = KeyboardHook.MaskKey, dwExtraInfo = KeyboardHook.ProbeMarker })
+            && !App.Keys.Hook.Decide(new KeyboardHook.KBDLLHOOKSTRUCT { vkCode = KeyboardHook.MaskKey, dwExtraInfo = KeyboardHook.Marker }));
 
         (string Area, Func<Task> Run)[] areas =
         [
